@@ -212,12 +212,14 @@ exception when others then
 end $$;
 
 -- Kéo về: bài nộp theo trang 20 (kèm PDF), nhật ký mới (≤ 2000 dòng); kem_phien: phiên, hiện hành, ca, câu TN đã chọn (đủ của đợt).
+-- sau_luc (tùy chọn, = `luc` của lần kéo trước): chỉ trả phiên đổi từ lúc đó (lùi 1 phút cho giao dịch chưa xong lúc kéo trước).
 create or replace function public.ls_cc_keo_ve(d jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   md text := d ->> 'ma_dot';
   sau_id bigint := coalesce((d ->> 'sau_id')::bigint, 0);
   sau_nk bigint := coalesce((d ->> 'sau_nk')::bigint, 0);
+  tu timestamptz := to_timestamp(coalesce((d ->> 'sau_luc')::double precision, 0)) - interval '1 minute';
   bai jsonb;
   nk jsonb;
   cuoi_id bigint;
@@ -243,7 +245,7 @@ begin
     'con_nk', exists (select 1 from ls.nhat_ky where ma_dot = md and id > coalesce(cuoi_nk, sau_nk)));
   if coalesce(ls.that(d -> 'kem_phien'), false) then
     ra := ra || jsonb_build_object(
-      'phien', (select coalesce(jsonb_agg(to_jsonb(p) order by p.mssv, p.th, p.lan_cuoi), '[]') from ls.phien p where p.ma_dot = md),
+      'phien', (select coalesce(jsonb_agg(to_jsonb(p) order by p.mssv, p.th, p.lan_cuoi), '[]') from ls.phien p where p.ma_dot = md and p.sua_luc > tu),
       'hien_hanh', (select coalesce(jsonb_agg(jsonb_build_object('mssv', h.mssv, 'th', h.th, 'phien', h.phien) order by h.mssv, h.th), '[]')
                       from ls.hien_hanh h where h.ma_dot = md),
       -- luc: chuỗi HH:MM:SS như Python gio() (ghi thẳng vào _ca_thi.json)

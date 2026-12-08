@@ -428,6 +428,9 @@ def main():
          and base64.b64decode(theo['Dot1/BaiLam_99990001_TN']['pdf']) == b'%PDF-1.4 thu', '')
     kiem('keo_ve: kèm phiên, hiện hành, ca, ca_cua, tn_chon, nhật ký', all(k in dau for k in ('phien', 'hien_hanh', 'ca', 'ca_cua', 'tn_chon'))
          and dau['ca_cua'].get('99990099') == 1 and any('NỘP TRẮC NGHIỆM' in n['dong'] for n in dau['nhat_ky']), list(dau))
+    kq = goi('ls_cc_keo_ve', {'ma_dot': DE_Y3, 'sau_id': 10 ** 12, 'kem_phien': True, 'sau_luc': dau['luc'] + 120}, khoa='bi_mat')
+    kiem('keo_ve sau_luc: không trả lại phiên chưa đổi; bài, nhật ký hết trang', kq.get('phien') == [] and kq['bai'] == [] and kq['con_bai'] is False
+         and len(dau['phien']) > 0, (len(kq.get('phien') or []), len(dau['phien'])))
     sha = {k: hashlib.sha256(b['tep'].encode('utf-8')).hexdigest() for k, b in theo.items()}
     thieu1 = dict(list(sha.items())[1:])
     kq = goi('ls_cc_xoa_dot', {'ma_dot': DE_Y3, 'sha': thieu1}, khoa='bi_mat')
