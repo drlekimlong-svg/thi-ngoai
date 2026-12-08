@@ -2,7 +2,8 @@
 
   python kiem_thu\\chay_het.py                       chạy mọi phép tự động (LK08 và phần tay LK09: xem tệp .md cùng thư mục)
   python kiem_thu\\chay_het.py --chi LK01,LK05       chỉ các phép này
-  thêm --giu           không dọn dữ liệu giả (để xem); --so_may 50   số máy của LK05
+  thêm --giu           không dọn dữ liệu giả (để xem); --so_may 60   số máy của LK05 (anh Long chốt: mọi đợt chịu 60 máy)
+  --doi_tuong Y6       LK05 cho Y6 (TH1 → TH2, gõ mã A), mặc định Y3
 
 Kết quả: kiem_thu\\_ket_qua\\<giờ>\\ket_qua.json, tom_tat.md. Mã thoát 0 khi mọi phép đã chạy đều đạt.
 Đợt giả là đợt ẩn (an: true), không đóng đợt của phiên khác. Dọn: ls_kiem_xoa_het với tiền tố riêng của lần chạy
@@ -50,7 +51,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--chi', help='danh sách mã phép kiểm, cách nhau dấu phẩy')
     ap.add_argument('--giu', action='store_true')
-    ap.add_argument('--so_may', type=int, default=50)
+    ap.add_argument('--so_may', type=int, default=60)
+    ap.add_argument('--doi_tuong', choices=('Y3', 'Y6'), default='Y3', help='LK05 tải cho Y3 hay Y6')
     a = ap.parse_args()
     chon = [x.strip().upper() for x in a.chi.split(',')] if a.chi else THU_TU
     sai = [x for x in chon if x not in HAM and x not in TAY]
@@ -70,7 +72,7 @@ def main():
             ket.append({'ma': ma, 'ten': 'CHƯA CHẠY: dự án thử chưa có hàm ' + ', '.join(thieu), 'dat': None, 'muc': [], 'so_lieu': {}, 'giay': 0})
         else:
             try:
-                ket.append(HAM[ma](sb, dang_ky, ngu_canh, **({'so_may': a.so_may} if ma == 'LK05' else {}))
+                ket.append(HAM[ma](sb, dang_ky, ngu_canh, **({'so_may': a.so_may, 'doi_tuong': a.doi_tuong} if ma == 'LK05' else {}))
                            if ma in ('LK04', 'LK10', 'LK05') else HAM[ma](sb, dang_ky))
             except Exception as e:  # một phép lỗi không dừng cả bộ
                 ket.append(KetQua(ma, 'lỗi khi chạy').xong(f'{e!r} | {traceback.format_exc(limit=3)[-600:]}'))
