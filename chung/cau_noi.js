@@ -30,11 +30,17 @@
   var traVe = function (x) { return new Response(JSON.stringify(x), {status: 200, headers: {'Content-Type': 'application/json'}}); };
   var goc = window.fetch.bind(window);
 
-  function goiHam(ten, d, init) {
+  // Hàm chịu được gửi lại (L1): quá tải thì Supabase trả 500 (hết giờ câu lệnh) hoặc 503; thử lại một lần sau 0,3–1,5 giây ngẫu nhiên
+  // để cả phòng không cùng dội lại một lúc. Hàm khác (giám thị…) và lỗi khác: báo ngay như mất kết nối.
+  var GUI_LAI = {ls_vao: 1, ls_mo_de: 1, ls_luu: 1, ls_nop: 1};
+  function goiHam(ten, d, init, lan) {
     init = init || {};
     return goc(CH.url + '/rest/v1/rpc/' + ten, {method: 'POST', cache: 'no-store', signal: init.signal, keepalive: !!init.keepalive,
       headers: {'Content-Type': 'application/json', apikey: CH.khoa}, body: JSON.stringify({d: d})})
       .then(function (r) {
+        if ((r.status === 500 || r.status === 503) && GUI_LAI[ten] && !lan)
+          return new Promise(function (xong) { setTimeout(xong, 300 + Math.random() * 1200); })
+            .then(function () { return goiHam(ten, d, init, 1); });
         if (!r.ok) throw new TypeError('Máy chủ thi trả lỗi ' + r.status);   // app coi như mất kết nối và thử lại
         return r.json();
       });
