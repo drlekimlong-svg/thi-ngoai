@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thi trên máy – Thực tập lâm sàng Ngoại</title>
+<style>
+:root{--nen:#eef1f4;--chu:#1a1f26;--mo:#5a6472;--vien:#c9d1da;--nhan:#0a58a8;--nhan2:#e8f1fb}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 "Segoe UI",Arial,"Helvetica Neue",sans-serif;background:var(--nen);color:var(--chu)}
+main{max-width:720px;margin:40px auto;padding:0 16px}
+h1{font-size:24px;margin:0 0 4px;text-align:center}
+.phu-de{text-align:center;color:var(--mo);margin:0 0 24px}
+.luoi{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+a.o{display:block;background:#fff;border:1px solid var(--vien);border-radius:10px;padding:20px 16px;text-align:center;
+  text-decoration:none;color:var(--chu)}
+a.o:hover,a.o:focus{border-color:var(--nhan);background:var(--nhan2);outline:none}
+a.o b{display:block;font-size:30px;color:var(--nhan)}
+a.o span{font-size:14px;color:var(--mo)}
+a.kiem{display:block;margin-top:14px;background:var(--nhan);color:#fff;border-radius:10px;padding:16px;text-align:center;
+  text-decoration:none;font-weight:600;font-size:18px}
+a.kiem span{display:block;font-weight:400;font-size:14px;opacity:.9}
+.ghi{font-size:13.5px;color:var(--mo);text-align:center;margin-top:20px}
+@media (max-width:520px){.luoi{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Thi trên máy</h1>
+  <p class="phu-de">Bộ môn Ngoại · Thực tập lâm sàng và CLB Ngoại khoa</p>
+  <div class="luoi">
+    <a class="o" data-giu href="y3/"><b>Y3</b><span>Thực tập lâm sàng Ngoại</span></a>
+    <a class="o" data-giu href="y6/"><b>Y6</b><span>Thực tập lâm sàng Ngoại</span></a>
+    <a class="o" href="../app-thi-xq2627/"><b>XQ</b><span>CLB Ngoại khoa – XQ bụng</span></a>
+  </div>
+  <a class="kiem" data-giu href="kiem-tra/">Kiểm tra máy trước buổi thi<span>Safe Exam Browser, gõ tiếng Việt, lưu tệp</span></a>
+  <p class="ghi">Giờ thi: mở trang thi theo đường dẫn hoặc mã QR giám thị đưa.</p>
+</main>
+<script>
+// Giữ ?du_an khi sang trang Y3, Y6, kiểm tra máy
+(function () {
+  var d = new URLSearchParams(location.search).get('du_an');
+  if (d) document.querySelectorAll('a[data-giu]').forEach(function (a) { a.href += '?du_an=' + encodeURIComponent(d); });
+})();
+</script>
+</body>
+</html>

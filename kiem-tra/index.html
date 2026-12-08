@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiểm tra máy trước buổi thi</title>
+<style>
+:root{--nen:#eef1f4;--chu:#1a1f26;--mo:#5a6472;--vien:#c9d1da;--vien2:#e2e7ec;--nhan:#0a58a8;--nhan2:#e8f1fb;
+  --do:#c62828;--do2:#fdecec;--vang:#a15c00;--vang2:#fff4e0;--xanh:#1b7a3a;--xanh2:#e7f5ec}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font:16px/1.5 "Segoe UI",Arial,"Helvetica Neue",sans-serif;background:var(--nen);color:var(--chu)}
+button{font:inherit;cursor:pointer}
+.the{max-width:740px;margin:28px auto;background:#fff;border:1px solid var(--vien);border-radius:10px;padding:22px 28px}
+h1{font-size:22px;margin:0 0 4px;text-align:center}
+h2{font-size:17px;margin:22px 0 6px;padding-top:14px;border-top:1px solid var(--vien2)}
+.phu-de{text-align:center;color:var(--mo);margin:0 0 14px}
+.nut-chinh{background:var(--nhan);color:#fff;border:0;border-radius:6px;padding:10px 18px;font-weight:600;text-decoration:none;display:inline-block}
+.nut-phu{background:#fff;color:var(--nhan);border:1px solid var(--nhan);border-radius:6px;padding:7px 12px;text-decoration:none;display:inline-block}
+.hang{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.hop-mo{background:var(--nhan2);border:1px solid #b9d3ee;border-radius:8px;padding:12px 16px}
+.hop-mo p{margin:4px 0}
+.trang-thai{list-style:none;padding:0;margin:8px 0}
+.trang-thai li{padding:4px 0}
+.co{color:var(--xanh);font-weight:700}
+.khong{color:var(--do);font-weight:700}
+label.o{display:block;margin:10px 0 0;font-weight:600;font-size:14.5px}
+input[type=text],textarea{font:inherit;font-size:16px;width:100%;border:1px solid var(--vien);border-radius:4px;padding:7px 9px;margin-top:4px}
+textarea{min-height:4.5em;resize:vertical}
+input:focus,textarea:focus{outline:2px solid var(--nhan);outline-offset:-1px}
+.hang2{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px}
+.cau-mau{background:#fffdf6;border:1px dashed var(--vien);border-radius:6px;padding:8px 12px;font-size:17px}
+.kq{font-size:14.5px;min-height:1.5em;margin:6px 0 0}
+.kq.dat{color:var(--xanh);font-weight:700}
+.kq.sai{color:var(--do)}
+.ket-qua{border-radius:8px;padding:14px 16px;margin-top:14px;font-size:16px}
+.ket-qua.dat{background:var(--xanh2);color:var(--xanh);border:1px solid #9ed0ae}
+.ket-qua.chua{background:var(--vang2);color:var(--vang);border:1px solid #f0c27a}
+.ket-qua.loi{background:var(--do2);color:var(--do);border:1px solid #f1a9a9}
+.ket-qua b.lon{display:block;font-size:22px}
+.ghi{font-size:13.5px;color:var(--mo)}
+@media (max-width:560px){.the{padding:16px}.hang2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="the">
+  <h1>Kiểm tra máy trước buổi thi</h1>
+  <p class="phu-de">Thực tập lâm sàng Ngoại · Y3 và Y6</p>
+
+  <div class="hop-mo" id="hop-mo-seb">
+    <p><b>Bước 1.</b> Đã cài Safe Exam Browser (SEB) thì bấm nút dưới đây, SEB sẽ tự mở trang này.</p>
+    <div class="hang">
+      <a class="nut-chinh" id="nut-seb" href="#">Kiểm tra máy bằng SEB</a>
+      <a class="nut-phu" id="tai-seb" href="../seb/kiem_tra_may.seb" download>Tải tệp kiem_tra_may.seb</a>
+    </div>
+    <p class="ghi">SEB không tự mở: tải tệp kiem_tra_may.seb rồi bấm đúp tệp. Chưa cài SEB: tải ở trang chính thức safeexambrowser.org, mục Download.</p>
+  </div>
+
+  <ul class="trang-thai">
+    <li>Đang chạy trong Safe Exam Browser: <span id="tt-seb"></span></li>
+    <li>Hệ điều hành: <b id="tt-hdh"></b></li>
+  </ul>
+
+  <h2>1. Thông tin</h2>
+  <div class="hang2">
+    <label class="o">Họ tên<input type="text" id="ho-ten" autocomplete="off" maxlength="80"></label>
+    <label class="o">MSSV<input type="text" id="mssv" autocomplete="off" maxlength="15" inputmode="numeric"></label>
+    <label class="o">Khối
+      <select id="doi-tuong" style="font:inherit;font-size:16px;width:100%;margin-top:4px;padding:7px;border:1px solid var(--vien);border-radius:4px">
+        <option value="">– chọn –</option><option value="Y3">Y3</option><option value="Y6">Y6</option>
+      </select>
+    </label>
+  </div>
+
+  <h2>2. Gõ thử tiếng Việt</h2>
+  <p>Gõ lại đúng câu dưới đây (có dấu) vào ô trống. Không dán được.</p>
+  <p class="cau-mau" id="cau-mau"></p>
+  <textarea id="go-thu" autocomplete="off" spellcheck="false"></textarea>
+  <p class="kq" id="kq-go"></p>
+
+  <h2>3. Lưu tệp thử</h2>
+  <p>Nút <b>Lưu tệp</b> dùng khi mất mạng trong giờ thi. Bấm thử, rồi xem máy có lưu được tệp không (thường ở thư mục <b>Tải về / Downloads</b>).</p>
+  <div class="hang"><button class="nut-phu" id="nut-luu" type="button">Lưu tệp thử</button></div>
+  <div class="hang" id="hoi-luu" hidden>
+    <span>Máy có lưu được tệp không?</span>
+    <button class="nut-phu" type="button" data-luu="1">Có, thấy tệp</button>
+    <button class="nut-phu" type="button" data-luu="0">Không</button>
+  </div>
+  <p class="kq" id="kq-luu"></p>
+
+  <h2>4. Gửi kết quả</h2>
+  <div class="hang">
+    <button class="nut-chinh" id="nut-gui" type="button">Gửi kết quả</button>
+    <button class="nut-phu" id="nut-thoat" type="button" hidden>Thoát</button>
+  </div>
+  <div id="ket-qua"></div>
+</div>
+
+<script src="../chung/cau_hinh.js?v=20261208a"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const UA_SEB = 'ThiNgoaiSEB';
+const CAU = 'Bệnh nhân đau bụng dữ dội, nôn ói, không ăn được; ấn đau hố chậu phải, cần mổ sớm.';
+const ua = navigator.userAgent;
+const coSEB = ua.indexOf(UA_SEB) >= 0 || typeof window.SafeExamBrowser !== 'undefined';
+
+function heDieuHanh() {
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'iPad';
+  if (/iPhone|iPod/.test(ua)) return 'iPhone';
+  if (/Android/.test(ua)) return 'Android';
+  if (/CrOS/.test(ua)) return 'ChromeOS';
+  if (/Windows/.test(ua)) return 'Windows';
+  if (/Macintosh|Mac OS X/.test(ua)) return 'macOS';
+  if (/Linux/.test(ua)) return 'Linux';
+  return 'Khác';
+}
+const HDH = heDieuHanh();
+
+// Mã thiết bị chung với app thi (cầu nối dùng cùng khóa)
+function thietBi() {
+  const moi = () => [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join('');
+  try {
+    let v = localStorage.getItem('ls_thiet_bi');
+    if (!/^[0-9a-f]{16}$/.test(v || '')) { v = moi(); localStorage.setItem('ls_thiet_bi', v); }
+    return v;
+  } catch (e) { return window._tb || (window._tb = moi()); }
+}
+
+// So câu gõ: bỏ khác biệt hoa thường, khoảng trắng, dấu câu; giữ dấu tiếng Việt
+const chuan = s => s.normalize('NFC').toLowerCase().replace(/[.,;:!?]/g, ' ').replace(/\s+/g, ' ').trim();
+let goDung = false, luuDuoc = null;
+
+function kiemGo() {
+  const go = chuan($('#go-thu').value), mau = chuan(CAU), kq = $('#kq-go');
+  goDung = go === mau;
+  if (!go) { kq.textContent = ''; kq.className = 'kq'; return; }
+  if (goDung) { kq.textContent = '✓ Gõ đúng, chữ có dấu hiện bình thường.'; kq.className = 'kq dat'; return; }
+  const a = go.split(' '), b = mau.split(' ');
+  const i = a.findIndex((t, k) => t !== b[k] && k < a.length - 1);   // từ cuối có thể đang gõ dở
+  kq.textContent = i >= 0 ? `Chưa khớp ở chữ thứ ${i + 1}: gõ "${a[i]}", câu mẫu "${b[i] || ''}".` : 'Gõ tiếp cho hết câu.';
+  kq.className = i >= 0 ? 'kq sai' : 'kq';
+}
+
+function luuTep() {
+  const ten = 'kiem_tra_may_' + ($('#mssv').value.trim().replace(/[^0-9A-Za-z]/g, '') || 'thu') + '.txt';
+  const noi = 'Tệp thử của trang kiểm tra máy.\nLúc: ' + new Date().toLocaleString('vi-VN') + '\nHệ điều hành: ' + HDH +
+    '\nSEB: ' + (coSEB ? 'có' : 'không') + '\n';
+  const url = URL.createObjectURL(new Blob([noi], {type: 'text/plain;charset=utf-8'}));
+  const a = document.createElement('a'); a.href = url; a.download = ten; document.body.appendChild(a); a.click();
+  a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  $('#hoi-luu').hidden = false;
+  $('#kq-luu').textContent = 'Đã gửi lệnh lưu tệp "' + ten + '".'; $('#kq-luu').className = 'kq';
+}
+
+function hienKQ(lop, html) { $('#ket-qua').innerHTML = `<div class="ket-qua ${lop}">${html}</div>`; }
+const thoat = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+async function gui() {
+  const ho_ten = $('#ho-ten').value.trim().replace(/\s+/g, ' '), mssv = $('#mssv').value.trim(), doi_tuong = $('#doi-tuong').value;
+  if (!ho_ten || !/^[0-9A-Za-z]{5,15}$/.test(mssv) || !doi_tuong) return hienKQ('loi', 'Nhập đủ họ tên, MSSV (chỉ chữ số) và chọn khối.');
+  if (luuDuoc === null) return hienKQ('loi', 'Làm mục 3: bấm Lưu tệp thử rồi trả lời máy có lưu được tệp không.');
+  const CH = window.CAU_HINH || {};
+  const nut = $('#nut-gui'); nut.disabled = true; hienKQ('chua', 'Đang gửi…');
+  try {
+    const r = await fetch(CH.url + '/rest/v1/rpc/ls_kt_ghi', {method: 'POST',
+      headers: {'Content-Type': 'application/json', apikey: CH.khoa},
+      body: JSON.stringify({d: {mssv, ho_ten, doi_tuong, he_dieu_hanh: HDH, go_viet: goDung, luu_tep: luuDuoc, thiet_bi: thietBi(), seb_trang: coSEB}})});
+    const d = r.ok ? await r.json() : null;
+    if (!d || !d.ok) return hienKQ('loi', 'Chưa gửi được: ' + thoat((d && d.loi) || 'máy chủ trả lỗi ' + r.status) + '. Thử lại sau ít phút.');
+    const thieu = [];
+    if (!coSEB) thieu.push('chưa chạy trong Safe Exam Browser (bấm "Kiểm tra máy bằng SEB" ở đầu trang)');
+    if (!goDung) thieu.push('chưa gõ đúng câu tiếng Việt');
+    if (!luuDuoc) thieu.push('máy chưa lưu được tệp');
+    if (!['Windows', 'macOS', 'iPad'].includes(HDH)) thieu.push('máy ' + HDH + ' không dùng để thi được');
+    if (!thieu.length) hienKQ('dat', `<b class="lon">✓ Máy đã sẵn sàng</b>Đã ghi nhận ${thoat(ho_ten)} (${thoat(mssv)}). ` +
+      (HDH === 'iPad' ? 'iPad: nhớ mang đúng bàn phím rời vừa gõ thử. ' : '') + 'Bấm Thoát để đóng SEB.');
+    else hienKQ('chua', `<b class="lon">Máy CHƯA đạt</b>Đã gửi kết quả, nhưng: ${thieu.map(thoat).join('; ')}. ` +
+      'Sửa rồi kiểm tra lại; không được thì chụp màn hình, gửi lớp trưởng.');
+  } catch (e) {
+    hienKQ('loi', 'Chưa gửi được: máy không nối được máy chủ. Kiểm tra mạng rồi thử lại.');
+  } finally { nut.disabled = false; }
+}
+
+// Khởi động
+$('#tt-seb').innerHTML = coSEB ? '<span class="co">CÓ</span>' : '<span class="khong">KHÔNG</span>';
+$('#tt-hdh').textContent = HDH;
+$('#cau-mau').textContent = CAU;
+$('#hop-mo-seb').hidden = coSEB;
+$('#nut-thoat').hidden = !coSEB;
+$('#nut-seb').href = new URL('../seb/kiem_tra_may.seb', location.href).href.replace(/^http(s?):/, 'seb$1:');   // sebs:// = SEB tải tệp qua https
+$('#go-thu').addEventListener('input', kiemGo);
+$('#go-thu').addEventListener('paste', e => e.preventDefault());
+$('#go-thu').addEventListener('drop', e => e.preventDefault());
+$('#nut-luu').addEventListener('click', luuTep);
+document.querySelectorAll('[data-luu]').forEach(b => b.addEventListener('click', () => {
+  luuDuoc = b.dataset.luu === '1';
+  $('#kq-luu').textContent = luuDuoc ? '✓ Lưu tệp được.' : 'Không lưu được tệp: ghi nhận là chưa đạt.';
+  $('#kq-luu').className = 'kq ' + (luuDuoc ? 'dat' : 'sai');
+}));
+$('#nut-gui').addEventListener('click', gui);
+$('#nut-thoat').addEventListener('click', () => { location.href = 'thoat.html'; });   // quitURL của kiem_tra_may.seb
+</script>
+</body>
+</html>
