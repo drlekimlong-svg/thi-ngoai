@@ -3,10 +3,10 @@
   python kiem_thu\\chay_het.py                       chạy mọi phép tự động (LK08 và phần tay LK09: xem tệp .md cùng thư mục)
   python kiem_thu\\chay_het.py --chi LK01,LK05       chỉ các phép này
   thêm --giu           không dọn dữ liệu giả (để xem); --so_may 50   số máy của LK05
-  thêm --dong_dot_khac cho phép chạy khi trên dự án thử đang có đợt Y3/Y6 khác mở (phép kiểm sẽ đóng đợt đó)
 
 Kết quả: kiem_thu\\_ket_qua\\<giờ>\\ket_qua.json, tom_tat.md. Mã thoát 0 khi mọi phép đã chạy đều đạt.
-Dọn: ls_kiem_xoa_het với tiền tố riêng của lần chạy (KT<giờ><hex>_): chỉ xóa đợt do lần chạy này tạo.
+Đợt giả là đợt ẩn (an: true), không đóng đợt của phiên khác. Dọn: ls_kiem_xoa_het với tiền tố riêng của lần chạy
+(KTL6_<giờ><hex>_): chỉ xóa đợt do lần chạy này tạo.
 """
 import argparse
 import json
@@ -18,8 +18,7 @@ sys.dont_write_bytecode = True
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
 
-import chung  # noqa: E402
-from chung import KET_QUA, KetQua, LoiKiem, Supabase, don_sach  # noqa: E402
+from chung import KET_QUA, KetQua, Supabase, don_sach  # noqa: E402
 import lk_ham  # noqa: E402
 import lk04_lk10  # noqa: E402
 import lk05_tai  # noqa: E402
@@ -51,14 +50,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--chi', help='danh sách mã phép kiểm, cách nhau dấu phẩy')
     ap.add_argument('--giu', action='store_true')
-    ap.add_argument('--dong_dot_khac', action='store_true')
     ap.add_argument('--so_may', type=int, default=50)
     a = ap.parse_args()
     chon = [x.strip().upper() for x in a.chi.split(',')] if a.chi else THU_TU
     sai = [x for x in chon if x not in HAM and x not in TAY]
     if sai:
         sys.exit(f'Không có phép kiểm: {", ".join(sai)}')
-    chung.DONG_DOT_KHAC = a.dong_dot_khac
     sb = Supabase()
     sb.tra_loi = []
     co = ham_co(sb)
@@ -76,10 +73,7 @@ def main():
                 ket.append(HAM[ma](sb, dang_ky, ngu_canh, **({'so_may': a.so_may} if ma == 'LK05' else {}))
                            if ma in ('LK04', 'LK10', 'LK05') else HAM[ma](sb, dang_ky))
             except Exception as e:  # một phép lỗi không dừng cả bộ
-                if isinstance(e, LoiKiem) and str(e).startswith('dừng'):  # đợt của phiên khác đang mở: không chạy, không tính hỏng
-                    ket.append({'ma': ma, 'ten': 'CHƯA CHẠY: ' + str(e), 'dat': None, 'muc': [], 'so_lieu': {}, 'giay': 0})
-                else:
-                    ket.append(KetQua(ma, 'lỗi khi chạy').xong(f'{e!r} | {traceback.format_exc(limit=3)[-600:]}'))
+                ket.append(KetQua(ma, 'lỗi khi chạy').xong(f'{e!r} | {traceback.format_exc(limit=3)[-600:]}'))
         r = ket[-1]
         if ma in TAY and ma in HAM:
             r['ten'] += f' (phần tay: kiem_thu\\{TAY[ma]})'

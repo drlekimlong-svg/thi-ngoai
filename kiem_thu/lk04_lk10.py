@@ -79,7 +79,7 @@ class BanSaoPython:
 NGOAI = ['99990901', '99990902']
 
 
-def kich_ban(tao_mc, dot, ma_gt, ma_phong, trong, nghi=0.2):
+def kich_ban(tao_mc, dot, ma_gt, ma_phong, trong, nghi=1.0):  # nhịp lưu 1 giây: đối chiếu, không phải phép tải (LK05)
     """trong: thí sinh trong danh sách sẽ thi (một người trong danh sách vắng). Trả (danh sách ThiSinh, tinh_hinh)."""
     gt = tao_mc()
     gt.goi('dang_nhap', {'ma': ma_gt})

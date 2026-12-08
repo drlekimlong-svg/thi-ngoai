@@ -22,7 +22,7 @@ APP = {'Y3': GOC / 'Y3_Thi_tren_may', 'Y6': GOC / 'Y6_Thi_tren_may'}
 BI_MAT = Path(r'K:\CLB NGOẠI KHOA\XQ BỤNG 2026-2027\APP THI ONLINE\BI_MAT')
 DU_LIEU = KHO / 'kiem_thu' / '_du_lieu'
 KET_QUA = KHO / 'kiem_thu' / '_ket_qua'
-TIEN_TO = 'KT'          # ma_dot của mọi đợt do bộ kiểm tạo bắt đầu bằng KT
+TIEN_TO = 'KTL6_'       # ma_dot của mọi đợt do bộ kiểm L6 tạo (không lồng với KTL4… của L4)
 LAN = f'{TIEN_TO}{time.strftime("%Y%m%d%H%M%S")}{secrets.token_hex(2)}_'  # tiền tố riêng của lần chạy này: chỉ đợt mang nó là của mình
 _SO_DOT = iter(range(1, 1000))
 UA_SEB = 'ThiNgoaiSEB'  # quy ước L3
@@ -30,7 +30,6 @@ UA_MAY = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, l
 UA_CHROME = UA_MAY.replace(' ThiNgoaiSEB/1', '')
 BANG_CHU = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 CAC_BAI = {'Y3': ('TN', '1', '2'), 'Y6': ('1', '2')}
-DONG_DOT_KHAC = False   # chay_het --dong_dot_khac: cho phép đóng đợt của phiên khác đang mở trên dự án thử
 GT = {'dang_nhap', 'tinh_hinh', 'mo_ca', 'dong_ca', 'mo_B', 'tu_dong_B', 'doi_ma_phong'}
 
 
@@ -190,13 +189,14 @@ class DotGia:
         self.tn_du_phong = {f'_du_phong_{i:02d}': rng.sample(ids, min(10, len(ids))) for i in range(1, 11)} if ids else {}
         self.app = du_lieu_app(doi_tuong)
 
-    def goi_dua_len(self, dong_dot_khac=True):
+    def goi_dua_len(self):
         ma_de = [{'de': s, 'phan': p, 'ma_bam': bam(self.muoi, self.ma['de'][s][p])} for s in self.de for p in 'AB']
         if self.doi_tuong == 'Y3':
             ma_de.append({'de': 'TN', 'phan': 'TN', 'ma_bam': bam(self.muoi, self.ma['trac_nghiem'])})
         vo_gia = lambda: {'salt': secrets.token_hex(16), 'iv': secrets.token_hex(12), 'ct': base64.b64encode(secrets.token_bytes(64)).decode()}  # noqa: E731
         goi = {'dot': {'ma_dot': self.ma_dot, 'doi_tuong': self.doi_tuong, 'ten_dot': self.ten, 'co_so': 'BVAB', 'bo_mon': 'TỔ BỘ MÔN NGOẠI (phép kiểm)',
-                       'ngay_thi': time.strftime('%d/%m/%Y'), 'ma_ky_thi': self.app['ma_ky_thi'], 'de_chon': self.de, 'chay_thu': True},
+                       'ngay_thi': time.strftime('%d/%m/%Y'), 'ma_ky_thi': self.app['ma_ky_thi'], 'de_chon': self.de, 'chay_thu': True,
+                       'an': True},  # đợt ẩn (L1): chỉ vào bằng dot=, không đóng đợt của phiên khác
                'tinh_huong': {'1': self.de, '2': self.de, 'nhom': {}}, 'da_thi': [],
                'cau_hinh': {'seb': self.seb, 'ua_seb': UA_SEB, 'so_may': 60},
                'ma_gt_bam': bam(self.muoi, self.ma['giam_thi']), 'muoi': self.muoi,
@@ -204,18 +204,13 @@ class DotGia:
                'ma_de': ma_de,
                'de': [{'de': s, 'phan': p, 'noi_dung': self.noi_dung[s][p], 'ma_hoa': vo_gia(), 'vo': vo_gia()} for s in self.de for p in 'AB'],
                'tn_chon': [{'mssv': m, 'ids': ids} for m, ids in {**self.tn_chon, **self.tn_du_phong}.items()],
-               'thay': False, 'dong_dot_khac': dong_dot_khac}
+               'thay': False}
         if self.doi_tuong == 'Y6':
             del goi['tn_chon']
         return goi
 
     def dua_len(self, sb):
-        # ls_cc_dua_len đóng đợt cùng đối tượng đang mở: chỉ cho đóng đợt của chính lần chạy này, trừ khi có --dong_dot_khac
-        khac = [d['ma_dot'] for d in sb.cc('ls_cc_tinh_trang', {}).get('dot') or []
-                if d.get('mo') and d.get('doi_tuong') == self.doi_tuong and not str(d.get('ma_dot')).startswith(LAN)]
-        if khac and not DONG_DOT_KHAC:
-            raise LoiKiem(f'dừng: {len(khac)} đợt {self.doi_tuong} của phiên khác đang mở trên dự án thử (chạy lại sau, hoặc --dong_dot_khac)')
-        kq = sb.cc('ls_cc_dua_len', self.goi_dua_len(True))
+        kq = sb.cc('ls_cc_dua_len', self.goi_dua_len())
         if not kq.get('ok'):
             raise LoiKiem(f'ls_cc_dua_len từ chối: {kq.get("loi") or kq}')
         if self.bank:

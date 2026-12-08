@@ -24,17 +24,22 @@ def thong_ke(do):
 
 def do_than(sb, k):
     """Gửi ls_chao kèm phần đệm lớn dần; ghi cỡ lớn nhất được nhận."""
-    nhan, tu_choi = 0, None
-    for mb in (0.4, 1, 2, 4, 8, 16):
+    nhan, tu_choi, toc = 0, None, None
+    for mb in (0.4, 1, 2, 4):  # 08/12 đã thử tới 16 MB vẫn nhận
+        t0 = time.perf_counter()
         ma, chu = sb.tho('POST', '/rest/v1/rpc/ls_chao', {'d': {'doi_tuong': 'Y3', 'dem': 'x' * int(mb * 1024 * 1024)}})
         if 200 <= ma < 300:
             nhan = mb
+            if mb == 1:
+                toc = 1024 / (time.perf_counter() - t0)  # KB/giây tải lên từ máy chạy phép kiểm
         else:
             tu_choi = f'{mb} MB: HTTP {ma} {chu[:120]}'
             break
     k.so_lieu['than_toi_da_nhan_MB'] = nhan
-    k.so_lieu['than_bi_tu_choi'] = tu_choi or 'không (tới 16 MB vẫn nhận)'
+    k.so_lieu['than_bi_tu_choi'] = tu_choi or f'không (tới {nhan} MB vẫn nhận)'
+    k.so_lieu['tai_len_KB_giay'] = round(toc or 0, 1)
     k.kiem(nhan >= 1, 'Supabase nhận thân yêu cầu ≥ 1 MB (nộp bài + PDF ~400 KB cần)', tu_choi)
+    return toc
 
 
 def lk05(sb, dang_ky, ngu_canh, so_may=50, so_luu=12, nghi=2.5):
@@ -44,7 +49,7 @@ def lk05(sb, dang_ky, ngu_canh, so_may=50, so_luu=12, nghi=2.5):
         return k.xong()
     s5 = Supabase()  # đo riêng phép tải
     s5.tra_loi = sb.tra_loi
-    do_than(s5, k)
+    toc = do_than(s5, k) or 1e9
     s5.do.clear()
     dot = DotGia('Y3', so_may).dua_len(sb)
     dang_ky.append(dot)
@@ -100,5 +105,6 @@ def lk05(sb, dang_ky, ngu_canh, so_may=50, so_luu=12, nghi=2.5):
     ma = {(x.mssv, th): kq.get('ma') for x in ts for th, kq in x.da_nop.items()}
     k.kiem(len(ma) == so_may * 3 and all(ma.values()), 'mỗi máy nhận đủ ba mã xác thực', {'so_ma': len(ma)})
     for ten, v in tk.items():
-        k.kiem(v['p95'] < 1.0, f'{ten}: p95 {v["p95"]} giây < 1 (chậm nhất {v["cham_nhat"]} giây, {v["so"]} lần)', v)
+        nguong = round(1.0 + v['than_lon_nhat_kb'] / toc, 2)  # 1 giây phía máy chủ + thời gian tải thân lên từ laptop này
+        k.kiem(v['p95'] < nguong, f'{ten}: p95 {v["p95"]} giây < {nguong} (chậm nhất {v["cham_nhat"]} giây, {v["so"]} lần)', v)
     return k.xong()
