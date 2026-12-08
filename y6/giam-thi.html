@@ -116,8 +116,7 @@ function ve(x) {
       <div class="ghi-chu">${thoat(x.dot.bo_mon)}${x.dot.ten_dot ? ' · ' + thoat(x.dot.ten_dot) : ''}${x.dot.ngay_thi ? ' · ' + thoat(x.dot.ngay_thi) : ''} · ${x.dot.so_de} đề
         ${TREN_MANG ? (x.seb_che_do ? ' · SEB: ' + (x.seb_che_do === 'bat_buoc' ? 'bắt buộc' : 'chỉ báo') : '') : '· <a href="/chuan-bi" target="_blank">Trang chuẩn bị trước thi</a>'}</div>
       ${TREN_MANG ? `<div>Trang thi: ${x.dia_chi.map(d => `<a class="dia-chi" href="${thoat(d)}" target="_blank">${thoat(d)}</a>`).join(' hoặc ')}</div>
-        <div class="ghi-chu">Mở bằng Safe Exam Browser: <a href="${SEB_THI}">${thoat(SEB_THI)}</a></div>
-        ${x.ma_phong != null ? `<div>Mã phòng (viết lên bảng): <span class="ma-phong">${thoat(x.ma_phong)}</span> <button id="doi-ma-phong">Đổi mã phòng</button></div>` : ''}`
+        <div class="ghi-chu">Mở bằng Safe Exam Browser: <a href="${SEB_THI}">${thoat(SEB_THI)}</a></div>`
       : `<div>Sinh viên gõ địa chỉ: ${x.dia_chi.map(d => `<span class="dia-chi">${thoat(d)}</span>`).join(' hoặc ')}</div>`}
       <div class="dem">
         <span class="o-dem">Phần A <b>${dem('A')}</b></span><span class="o-dem">Chờ B <b>${dem('cho_B')}</b></span>

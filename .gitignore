@@ -1,0 +1,10 @@
+# Không bao giờ đưa lên kho công khai
+BI_MAT/
+*.env
+.env*
+du_an_*.json
+kiem_thu/_du_lieu/
+kiem_thu/_ket_qua/
+__pycache__/
+*.pyc
+*.log
