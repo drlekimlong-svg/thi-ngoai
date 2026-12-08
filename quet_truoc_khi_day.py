@@ -77,6 +77,11 @@ def doc_json(p):
     return json.loads(p.read_text('utf-8'))
 
 
+def khoi_json(trang, id_):
+    m = re.search(r'<script id="%s" type="application/json">(.*?)</script>' % id_, trang, re.S)
+    return json.loads(m.group(1)) if m else None
+
+
 class Mau:
     """Các mẫu chặn, nạp lúc chạy từ tệp MẬT trên laptop; không ghi ra đâu."""
 
@@ -87,6 +92,7 @@ class Mau:
         self.ten = set()
         self.ma = set()     # mã đã chuẩn hóa
         self.bi_mat = []    # (giá trị, loại)
+        self.dai = []       # (chuỗi tìm nguyên văn, loại)
         self.thieu = []     # nguồn bắt buộc không nạp được
         self.nap()
 
@@ -127,6 +133,7 @@ class Mau:
                 self.b64.pop(r[i:i + L_B64], None)
 
     def nap(self):
+        cong_khai = []
         # chữ đề, đáp án, barem, trắc nghiệm
         for th, goc, nguon, mau_py in (('Y3', Y3, NGUON_Y3, 'y3_de_*.py'), ('Y6', Y6, NGUON_Y6, 'de_*.py')):
             mat = goc / 'Giam_thi_MAT'
@@ -140,9 +147,20 @@ class Mau:
                 loai = f'đáp án, barem {th}' if p.stem.endswith('_dap_an') else f'chữ đề {th}'
                 for s in chuoi_py(p):
                     self.them_chu(s, loai)
-            for p in sorted((goc / 'USB_thi_sinh').glob('*.html')) + sorted((goc / 'Giam_khao').glob('*.html')):
+            # app USB thật: chỉ đề mã hóa (du-lieu.de) và ngân hàng TN là bí mật; phông, chú giải… là khung app, được công khai
+            for p in sorted((goc / 'USB_thi_sinh').glob('*.html')):
+                t = p.read_text('utf-8', 'ignore')
+                dl = khoi_json(t, 'du-lieu') or {}
+                nh = re.search(r'<script id=.ngan-hang[^>]*>(.*?)</script>', t, re.S)
+                self.them_b64(json.dumps(dl.get('de', {})) + (nh.group(1) if nh else ''), f'bản mã hóa đề, đáp án {th}')
+                cong_khai.append(json.dumps({k: v for k, v in dl.items() if k not in ('de', 'mssv', 'giam_thi')}))
+                self.dai += [(x, 'MSSV dạng băm (du-lieu.mssv)') for x in (dl.get('mssv') or {}).get('ds', [])]
+                self.dai += [(str(x), 'băm mã giám thị gốc (du-lieu.giam_thi)') for x in (dl.get('giam_thi') or {}).values() if len(str(x)) >= 16]
+            for p in sorted((goc / 'Giam_khao').glob('*.html')):
                 self.them_b64(p.read_text('utf-8', 'ignore'), f'bản mã hóa đề, đáp án {th}')
-        # được công khai: đề chạy thử, khung app, bảng giám thị
+        # được công khai: đề chạy thử, khung app, bảng giám thị, phông chữ của app thật
+        for chu in cong_khai:
+            self.bo_duoc_phep(chu)
         for goc in (Y3, Y6):
             for p in (list((goc / 'Giam_thi_MAT').glob('*_chay_thu.json')) + list((goc / 'USB_chay_thu').glob('*.html'))
                       + [goc / '_nguon' / t for t in ('app_mau.html', 'bang_giam_thi.html', 'hien_thi_de.py', 'de_thu_nghiem.py')]):
@@ -202,7 +220,7 @@ class Mau:
         self.re_ma = re.compile('(?<![A-Za-z0-9])(?:' + '|'.join('[-\\s]?'.join(map(re.escape, m)) for m in sorted(self.ma, key=len, reverse=True)) + ')(?![A-Za-z0-9])', re.I) if self.ma else None
         ngan = [re.escape(v) for v, _ in self.bi_mat if len(v) < 16]
         self.re_pin = re.compile('(?<![A-Za-z0-9])(?:' + '|'.join(ngan) + ')(?![A-Za-z0-9])') if ngan else None
-        self.dai = [v for v, _ in self.bi_mat if len(v) >= 16]
+        self.dai += [(v, l) for v, l in self.bi_mat if len(v) >= 16]
 
     def them_ten(self, ten):
         t = chuan_chu(ten or '')
@@ -238,10 +256,10 @@ class Mau:
             kq |= {(dong(m.start()), 'mã trong Giam_thi_MAT') for m in self.re_ma.finditer(chu)}
         if self.re_pin:
             kq |= {(dong(m.start()), 'khóa bí mật, PIN (BI_MAT)') for m in self.re_pin.finditer(chu)}
-        for v in self.dai:
+        for v, loai in self.dai:
             i = chu.find(v)
             while i >= 0:
-                kq.add((dong(i), 'khóa bí mật, PIN (BI_MAT)'))
+                kq.add((dong(i), loai))
                 i = chu.find(v, i + 1)
         for m in re.finditer(r'sb_secret_[A-Za-z0-9_\-]{10,}', chu):
             kq.add((dong(m.start()), 'khóa bí mật sb_secret_'))
@@ -381,6 +399,7 @@ def tu_kiem(mau):
     ma = doc_json(Y3 / 'Giam_thi_MAT' / 'ma_bi_mat.json')['giam_thi']
     b64 = max(re.findall(r'[A-Za-z0-9+/]{2000,}', (Y3 / 'USB_thi_sinh' / 'Thi_tinh_huong_Y3.html').read_text('utf-8', 'ignore')), key=len)
     da = next(s for s in chuoi_py(sorted(NGUON_Y6.glob('de_*_dap_an.py'))[0]) if len(chuan_chu(s)) > 120)
+    dl = khoi_json((Y3 / 'USB_thi_sinh' / 'Thi_tinh_huong_Y3.html').read_text('utf-8'), 'du-lieu')
     can = {
         'chữ đề Y3': json.dumps({'x': th[200:400]}),                     # dạng \uXXXX như json.dumps
         'đáp án, barem Y6': '<p>' + html.escape(da[:200]) + '</p>',
@@ -390,6 +409,8 @@ def tu_kiem(mau):
         'bản mã hóa đề, đáp án Y3': 'x="' + b64[5000:5600] + '"',
         'khóa bí mật, PIN (BI_MAT)': next(v for v, _ in mau.bi_mat if len(v) > 30),
         'họ tên sinh viên': 'Thí sinh: ' + sorted(mau.ten)[0].upper(),
+        'MSSV dạng băm (du-lieu.mssv)': json.dumps({'mssv': dl['mssv']}),
+        'băm mã giám thị gốc (du-lieu.giam_thi)': json.dumps({'giam_thi': dl['giam_thi']}),
     }
     hong = 0
     for loai, chu in can.items():
@@ -397,6 +418,11 @@ def tu_kiem(mau):
         ok = loai in thay
         hong += not ok
         print(f'  {"đạt " if ok else "HỎNG"}  bắt {loai}')
+    for th in ('Y3', 'Y6'):
+        dl = khoi_json((KHO.parent / f'{th}_Thi_tren_may' / 'USB_thi_sinh' / f'Thi_tinh_huong_{th}.html').read_text('utf-8'), 'du-lieu')
+        thay = sorted({l for _, l in mau.quet(json.dumps({'font': dl.get('font'), 'chu_giai': dl.get('chu_giai')}))})
+        hong += bool(thay)
+        print(f'  {"đạt " if not thay else "HỎNG"}  phông, chú giải của app USB thật {th} sạch' + (f' (thấy: {", ".join(thay)})' if thay else ''))
     for ten, p in (('đề chạy thử Y3', Y3 / 'Giam_thi_MAT' / 'noi_dung_de_chay_thu.json'), ('app chạy thử Y3', Y3 / 'USB_chay_thu' / 'Chay_thu_may_Y3.html'),
                    ('app chạy thử Y6', Y6 / 'USB_chay_thu' / 'Chay_thu_may_Y6.html'), ('bảng giám thị Y3', Y3 / '_nguon' / 'bang_giam_thi.html')):
         # app USB chạy thử có sẵn khối ngan-hang (đề thử) và MSSV mẫu: chỉ đòi sạch chữ đề, đáp án, bản mã
