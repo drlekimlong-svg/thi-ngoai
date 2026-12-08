@@ -3,7 +3,8 @@
 LK04: cùng kịch bản (thí sinh giả, đề chạy thử 00 + 99, nội dung bài tất định) chạy qua may_chu_thi.py --chay-thu trên BẢN SAO
 thư mục app trong thư mục tạm, và qua Supabase; kéo về bằng keo_ve.py của L4; so từng BaiLam_*.json, BienNhan_*.pdf (từng byte),
 _ca_thi.json, bảng giám thị, rồi chạy tong_hop_bai.py hai bên và so kiem_tra_nop_bai.xlsx. Không chép tệp MẬT thật nào vào bản sao.
-Máy chủ Python được mở lượt 2 ngay sau khi giám thị đăng nhập (danh sách > 30); _luot_thi.json và nhật ký "MỞ LƯỢT 2" không so.
+Máy chủ Python được mở lượt 2 ngay sau khi giám thị đăng nhập (danh sách > 30): từ 08/12 tối laptop không chặn lượt 2 nữa,
+chỉ báo SAI LƯỢT; mở trước để không ai bị gắn SAI LƯỢT, bảng hai bên so khớp. _luot_thi.json và nhật ký "MỞ LƯỢT 2" không so.
 """
 import hashlib
 import json
@@ -84,7 +85,7 @@ def kich_ban(tao_mc, dot, ma_gt, ma_phong, trong, nghi=1.0):  # nhịp lưu 1 gi
     """trong: thí sinh trong danh sách sẽ thi (một người trong danh sách vắng). Trả (danh sách ThiSinh, tinh_hinh)."""
     gt = tao_mc()
     gt.goi('dang_nhap', {'ma': ma_gt})
-    if isinstance(gt, MayChuPython):  # laptop > 30 thí sinh tự chia hai lượt (L4, 08/12): mở lượt 2 trước để mọi người vào được
+    if isinstance(gt, MayChuPython):  # laptop > 30 thí sinh tự chia hai lượt (L4, 08/12): mở lượt 2 trước để không ai bị báo SAI LƯỢT
         x = gt.goi('mo_luot', {'chap_nhan': True})
         if not x.get('ok'):
             raise LoiKiem(f'máy chủ Python không mở lượt 2: {x}')
