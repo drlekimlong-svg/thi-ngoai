@@ -242,7 +242,8 @@ do $$ declare t text; begin
   end loop;
   -- chỉ mục: tạo khi chưa có
   if to_regclass('ls.phien_dot_mssv_idx') is null then create index phien_dot_mssv_idx on ls.phien (ma_dot, mssv); end if;
-  if to_regclass('ls.phien_sua_idx') is null then create index phien_sua_idx on ls.phien (ma_dot, sua_luc); end if;
+  -- không đánh chỉ mục sua_luc: cột đổi ở mỗi lượt lưu, có chỉ mục thì không cập nhật HOT được (lưu chậm, nhiều WAL khi tải cao)
+  if to_regclass('ls.phien_sua_idx') is not null then drop index ls.phien_sua_idx; end if;
   if to_regclass('ls.bai_nop_mssv_idx') is null then create index bai_nop_mssv_idx on ls.bai_nop (ma_dot, mssv, th); end if;
   if to_regclass('ls.nhat_ky_dot_idx') is null then create index nhat_ky_dot_idx on ls.nhat_ky (ma_dot, id); end if;
 end $$;

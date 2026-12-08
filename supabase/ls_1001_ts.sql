@@ -263,7 +263,7 @@ declare
   m text := case when ls.that(s -> 'mssv') then ls.chu(s -> 'mssv') else '' end;
   v_th text := case when ls.that(s -> 'th') then ls.chu(s -> 'th') else '' end;
   y3 boolean;
-  r ls.phien;
+  r ls.phien;  -- chỉ vài cột: đọc cả dòng là giải nén cả bài nháp (trang_thai) mỗi lần lưu
   hh ls.phien;
   v_hh text;
   ra jsonb := jsonb_build_object('ok', true);
@@ -283,7 +283,7 @@ begin
     return jsonb_build_object('ok', false, 'loi', 'thiếu mã phiên, MSSV hoặc tình huống');
   end if;
   perform ls.khoa_ts(md, m);
-  select * into r from ls.phien where phien = p;
+  select phien, da_nhan, bi_thay, thiet_bi, mo_b_luc into r.phien, r.da_nhan, r.bi_thay, r.thiet_bi, r.mo_b_luc from ls.phien where phien = p;
   if found then
     if r.da_nhan is not null then
       return jsonb_build_object('ok', true);  -- gói lưu đi trước lúc nộp đến sau: bài đã nộp, không ghi đè trạng thái
@@ -328,7 +328,7 @@ begin
     ca = excluded.ca, may = excluded.may, giai_doan = excluded.giai_doan, con_lai = excluded.con_lai, luc_con_lai = excluded.luc_con_lai,
     lan_cuoi = excluded.lan_cuoi, mang = excluded.mang, dem = excluded.dem, ip = excluded.ip, ua = excluded.ua, seb = excluded.seb,
     trang_thai = excluded.trang_thai, sua_luc = excluded.sua_luc
-  returning * into r;
+  returning mo_b_luc into r.mo_b_luc;
   -- Nhả Phần B: máy báo đã nộp A (kèm hash_A), bật tự mở hoặc giám thị cho mở. [Mới] ma_B là vé.
   if s ->> 'giai_doan' = 'cho_B' and ls.that(s -> 't' -> 'nop_A') and ls.that(s -> 'hash_A')
      and exists (select 1 from ls.de where ma_dot = md and de = s ->> 'de' and phan = 'B') then
