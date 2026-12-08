@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bảng giám thị – phòng thi</title>
+<style>
+:root{--nen:#eef1f4;--chu:#1a1f26;--mo:#5a6472;--vien:#c9d1da;--nhan:#0a58a8;--do:#c62828;--do2:#fdecec;
+  --vang:#a15c00;--vang2:#fff4e0;--xanh:#1b7a3a;--xanh2:#e7f5ec}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 "Segoe UI",Arial,sans-serif;background:var(--nen);color:var(--chu)}
+header{background:#fff;border-bottom:1px solid var(--vien);padding:10px 18px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center}
+header h1{font-size:18px;margin:0}
+.dia-chi{font:700 20px Consolas,monospace;color:var(--nhan)}
+.dem{display:flex;gap:8px;flex-wrap:wrap}
+.o-dem{background:#fff;border:1px solid var(--vien);border-radius:6px;padding:2px 10px;font-size:13.5px}
+.o-dem b{font-size:16px}
+main{padding:12px 18px}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}
+th,td{border:1px solid var(--vien);padding:4px 7px;text-align:left;vertical-align:top}
+th{background:#f0f3f6;font-size:12.5px;position:sticky;top:0}
+td.so{text-align:center;font-weight:700}
+td.ma{font:700 14px Consolas,monospace}
+tr.do td{background:var(--do2)}
+tr.vang td{background:var(--vang2)}
+tr.xanh td{background:var(--xanh2)}
+.canh{color:var(--do);font-weight:600}
+button{font:inherit;cursor:pointer;border-radius:5px;border:1px solid var(--nhan);background:#fff;color:var(--nhan);padding:2px 9px}
+button.chinh{background:var(--nhan);color:#fff;border:0;padding:7px 16px;font-weight:600}
+.dang-nhap{max-width:380px;margin:80px auto;background:#fff;border:1px solid var(--vien);border-radius:10px;padding:24px}
+.dang-nhap input{width:100%;font:inherit;padding:7px;margin:8px 0 12px;border:1px solid var(--vien);border-radius:5px}
+.loi{color:var(--do);min-height:1.3em}
+details{margin-top:14px;background:#fff;border:1px solid var(--vien);border-radius:6px;padding:8px 12px}
+summary{cursor:pointer;font-weight:700;font-size:15.5px}
+.nhom-chua{margin:10px 0 4px}
+.nhom-chua h3{font-size:14px;margin:0 0 4px;color:var(--mo);text-transform:uppercase;letter-spacing:.03em}
+.ds-chua{list-style:none;margin:0;padding:0;columns:250px auto;column-gap:18px}
+.ds-chua li{break-inside:avoid;padding:3px 4px;border-bottom:1px dotted var(--vien);font-size:14px}
+.ds-chua .stt{display:inline-block;min-width:2.2em;color:var(--mo);text-align:right;margin-right:6px}
+.ds-chua .mssv{color:var(--mo);font:12.5px Consolas,monospace;margin-left:6px}
+.ds-chua .them{color:var(--vang);font-size:12.5px;margin-left:4px}
+a.o-dem{color:inherit;text-decoration:none}
+.ghi-chu{color:var(--mo);font-size:13px}
+.thu{background:var(--vang2);color:var(--vang);font-weight:700;padding:2px 8px;border-radius:5px}
+.ma-phong{font:700 30px/1 Consolas,monospace;letter-spacing:.08em;color:var(--chu);background:#fff7d6;border:2px solid var(--vang);border-radius:6px;padding:4px 12px}
+#nap-ds{margin:0 18px 18px}
+.nap-hang{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:8px 0}
+.xem-ds{max-height:320px;overflow:auto;margin:8px 0}
+.ds-loi{color:var(--do);margin:6px 0;padding-left:20px}
+.ds-canh{color:var(--vang);margin:6px 0;padding-left:20px}
+</style>
+</head>
+<body>
+<div id="trang"></div>
+<details id="nap-ds" hidden><summary>Danh sách thi: <span id="ds-tom-tat"></span></summary>
+  <p class="ghi-chu">Thi nhóm mới: tải file mẫu, điền danh sách, chọn tệp ở đây, xem lại rồi bấm Áp dụng. Nhận tệp .xlsx hoặc .csv có cột Họ và tên, MSSV, Đợt.
+    Áp dụng xong, máy thí sinh tự dùng danh sách mới; danh sách cũ được sao lưu trong Giam_thi_MAT.</p>
+  <div class="nap-hang"><a href="/mau-danh-sach" download>Tải file mẫu (Excel)</a>
+    <label>Chọn tệp danh sách: <input type="file" id="ds-tep" accept=".xlsx,.csv"></label></div>
+  <div id="ds-kq"></div></details>
+<script src="../chung/cau_hinh.js"></script><script src="../chung/cau_noi.js"></script><script>
+'use strict';
+const $ = s => document.querySelector(s);
+const thoat = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const mmss = s => { s = Math.max(0, Math.round(s)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const GD = {A: 'Phần A', cho_B: 'Chờ mở B', B: 'Phần B', da_nop: 'Đã nộp'};
+const nho = (k, v) => { try { if (v === undefined) return localStorage.getItem('bgt:' + k) || ''; localStorage.setItem('bgt:' + k, v); } catch (e) {} return ''; };
+let hen = 0, dot = nho('dot'), loc_th = nho('th'), moChua = true;
+// Bản trên mạng (chung/cau_noi.js): hỏi 5 giây một lần, không nạp danh sách, không có trang chuẩn bị.
+const TREN_MANG = !!window.THI_TREN_MANG, CHU_KY = TREN_MANG ? 5000 : 3000;
+const SEB_THI = new URL('../seb/thi_y6.seb', location.href).href.replace(/^http(s?):/, 'seb$1:');  // sebs:// = SEB tải tệp qua https
+
+async function goi(duong, du) {
+  const r = await fetch(duong, {method: du ? 'POST' : 'GET', cache: 'no-store', credentials: 'same-origin',
+                                headers: du ? {'Content-Type': 'application/json'} : {}, body: du ? JSON.stringify(du) : undefined});
+  return r.json();
+}
+function dangNhap(loi = '') {
+  clearTimeout(hen);
+  $('#nap-ds').hidden = true;
+  $('#trang').innerHTML = `<div class="dang-nhap"><h2>Bảng giám thị</h2>
+    <label>Mã giám thị<input type="password" id="ma" autocomplete="off"></label><p class="loi">${loi}</p>
+    <button class="chinh" id="vao">Vào</button></div>`;
+  const vao = async () => { const x = await goi('/api/dang_nhap', {ma: $('#ma').value}); x.ok ? lamMoi() : dangNhap(TREN_MANG && x.loi ? thoat(x.loi) : 'Mã không đúng.'); };
+  $('#vao').onclick = vao; $('#ma').onkeydown = e => { if (e.key === 'Enter') vao(); }; $('#ma').focus();
+}
+async function lamMoi() {
+  clearTimeout(hen);
+  let x;
+  try { x = await goi('/api/tinh_hinh'); } catch (e) { $('#gio') && ($('#gio').textContent = 'MẤT KẾT NỐI MÁY CHỦ'); hen = setTimeout(lamMoi, CHU_KY); return; }
+  if (x.can_dang_nhap) return dangNhap();
+  ve(x);
+  hen = setTimeout(lamMoi, CHU_KY);
+}
+function ve(x) {
+  const hang = x.hang.filter(h => (!dot || String(h.dot) === dot) && (!loc_th || h.th === loc_th));
+  const dem = k => hang.filter(h => h.giai_doan === k).length;
+  const canh = hang.filter(h => h.canh_bao.length && h.giai_doan !== 'da_nop').length;
+  const chuaDot = x.chua_vao.filter(h => !dot || String(h.dot) === dot);
+  const chua = chuaDot.filter(h => h.loai === 'chua_vao'), choTH2 = chuaDot.filter(h => h.loai === 'cho_th2');
+  // Danh sách theo đợt, đánh số như danh sách thi; mỗi đợt một khối, tên xếp nhiều cột.
+  const khoi = (ds, tieu_de) => {
+    if (!ds.length) return '';
+    const dots = [...new Set(ds.map(h => h.dot))].sort();
+    return `<div class="nhom-chua"><h3>${tieu_de} (${ds.length})</h3>${dots.map(d => {
+      const n = ds.filter(h => h.dot === d);
+      return `${dots.length > 1 || !dot ? `<p class="ghi-chu" style="margin:6px 0 2px"><b>Đợt ${d}</b> – ${n.length} thí sinh</p>` : ''}
+        <ol class="ds-chua">${n.map(h => `<li><span class="stt">${h.stt}.</span>${thoat(h.ho_ten)}<span class="mssv">${h.mssv}</span>${
+          h.loai === 'chua_vao' && !h.thieu.includes('2') ? '<span class="them">(đã vào TH2, chưa có TH1)</span>' : ''}</li>`).join('')}</ol>`;
+    }).join('')}</div>`;
+  };
+  const xemChua = loc_th === '2' ? '' : khoi(chua, 'Chưa vào thi');
+  const xemTH2 = loc_th === '1' ? '' : khoi(choTH2, 'Đã nộp Tình huống 1, chưa vào Tình huống 2');
+  $('#trang').innerHTML = `<header>
+      <h1>Bảng giám thị ${x.chay_thu ? '<span class="thu">CHẠY THỬ</span>' : ''}</h1>
+      <div class="ghi-chu">${thoat(x.dot.bo_mon)}${x.dot.ten_dot ? ' · ' + thoat(x.dot.ten_dot) : ''}${x.dot.ngay_thi ? ' · ' + thoat(x.dot.ngay_thi) : ''} · ${x.dot.so_de} đề
+        ${TREN_MANG ? (x.seb_che_do ? ' · SEB: ' + (x.seb_che_do === 'bat_buoc' ? 'bắt buộc' : 'chỉ báo') : '') : '· <a href="/chuan-bi" target="_blank">Trang chuẩn bị trước thi</a>'}</div>
+      ${TREN_MANG ? `<div>Trang thi: ${x.dia_chi.map(d => `<a class="dia-chi" href="${thoat(d)}" target="_blank">${thoat(d)}</a>`).join(' hoặc ')}</div>
+        <div class="ghi-chu">Mở bằng Safe Exam Browser: <a href="${SEB_THI}">${thoat(SEB_THI)}</a></div>
+        ${x.ma_phong != null ? `<div>Mã phòng (viết lên bảng): <span class="ma-phong">${thoat(x.ma_phong)}</span> <button id="doi-ma-phong">Đổi mã phòng</button></div>` : ''}`
+      : `<div>Sinh viên gõ địa chỉ: ${x.dia_chi.map(d => `<span class="dia-chi">${thoat(d)}</span>`).join(' hoặc ')}</div>`}
+      <div class="dem">
+        <span class="o-dem">Phần A <b>${dem('A')}</b></span><span class="o-dem">Chờ B <b>${dem('cho_B')}</b></span>
+        <span class="o-dem">Phần B <b>${dem('B')}</b></span><span class="o-dem">Đã nộp <b>${dem('da_nop')}</b></span>
+        <span class="o-dem" style="${canh ? 'color:var(--do)' : ''}">Cảnh báo <b>${canh}</b></span>
+        <a class="o-dem" href="#chua">Chưa vào <b>${chua.length}</b></a>
+        <a class="o-dem" href="#chua">Chờ vào TH2 <b>${choTH2.length}</b></a>
+      </div>
+      <div>Đợt: <select id="dot"><option value="">tất cả</option>${x.ds.dot.map(([d]) => `<option value="${d}">Đợt ${d}</option>`).join('')}</select>
+        Tình huống: <select id="loc-th"><option value="">cả hai</option><option value="1">TH1</option><option value="2">TH2</option></select></div>
+      <label><input type="checkbox" id="tu-b" ${x.tu_dong_B ? 'checked' : ''}> Tự mở Phần B khi thí sinh nộp A</label>
+      <span class="ghi-chu" id="gio">cập nhật ${x.gio}</span>
+    </header><main>
+    <table><thead><tr><th>Máy</th><th>MSSV</th><th>Họ tên</th><th>Đợt</th><th>TH</th><th>Đề</th><th>Giai đoạn</th><th>Còn lại</th>
+      <th>Tin cuối</th><th>Mã xác thực</th><th>Cảnh báo</th><th></th></tr></thead><tbody>
+    ${hang.map(h => {
+      const lop = h.giai_doan === 'da_nop' ? 'xanh' : h.canh_bao.some(c => /mất kết nối|INTERNET|KHÔNG KHỚP|thiết bị khác/.test(c)) ? 'do' : h.canh_bao.length ? 'vang' : '';
+      const nut = h.giai_doan === 'cho_B' && !h.mo_B ? `<button data-b="${h.mssv}" data-th="${h.th}">Mở Phần B</button>` : '';
+      return `<tr class="${lop}"><td class="so">${thoat(h.may)}</td><td>${h.mssv}</td><td>${thoat(h.ho_ten)}</td><td>${h.dot ?? ''}</td>
+        <td class="so">${thoat(h.th)}</td><td class="so">${thoat(h.de)}</td><td>${GD[h.giai_doan] || thoat(h.giai_doan)}</td>
+        <td>${h.con_lai != null ? mmss(h.con_lai) : ''}</td><td>${h.giai_doan === 'da_nop' ? h.nhan_luc : h.cach + ' giây trước'}</td>
+        <td class="ma">${h.ma || ''}</td><td class="canh">${h.canh_bao.map(thoat).join('; ')}</td><td>${nut}</td></tr>`;
+    }).join('') || '<tr><td colspan="12" class="ghi-chu">Chưa có máy nào vào thi.</td></tr>'}
+    </tbody></table>
+    <details id="chua" ${moChua ? 'open' : ''}><summary>Chưa vào thi: ${chua.length} · Chờ vào Tình huống 2: ${choTH2.length}${dot ? ` (Đợt ${dot})` : ''}</summary>
+      ${xemChua + xemTH2 || '<p class="ghi-chu">Không còn thí sinh nào chưa vào.</p>'}
+      <p class="ghi-chu">Thí sinh đang làm Tình huống 1 không có trong danh sách này. Chọn Đợt ở trên để chỉ xem thí sinh của đợt đang thi.</p></details>
+    <p class="ghi-chu">Mỗi thí sinh có một dòng cho mỗi tình huống (TH1, TH2). Tin cuối: lần gần nhất máy thí sinh gửi bài về (10 giây một lần). Quá 30 giây là mất kết nối:
+      bài vẫn tự lưu trên máy thí sinh và sẽ gửi khi nối lại. ${TREN_MANG ? 'Bài nộp lưu trên máy chủ thi; sau buổi thi thầy kéo về laptop.' : 'Bài nộp lưu trong thư mục Bai_lam của laptop này.'}</p></main>`;
+  $('#nap-ds').hidden = TREN_MANG;  // trên mạng: nạp danh sách ở trang chuẩn bị trên laptop rồi Đưa lên mạng
+  const dm = $('#doi-ma-phong');
+  if (dm) dm.onclick = async () => {
+    if (!confirm('Đổi mã phòng? Thí sinh đã vào vẫn làm tiếp; người vào mới phải gõ mã mới.')) return;
+    const r = await goi('/api/doi_ma_phong', {});
+    if (r.can_dang_nhap) return dangNhap();
+    if (!r.ok) alert(r.loi || 'Chưa đổi được mã phòng.');
+    lamMoi();
+  };
+  $('#ds-tom-tat').textContent = `${x.ds.tong} thí sinh` + (x.ds.dot.length ? ' (' + x.ds.dot.map(([d, n]) => `Đợt ${d}: ${n}`).join(', ') + ')' : '');
+  $('#dot').value = dot;
+  $('#dot').onchange = e => { dot = e.target.value; nho('dot', dot); lamMoi(); };
+  $('#loc-th').value = loc_th;
+  $('#loc-th').onchange = e => { loc_th = e.target.value; nho('th', loc_th); lamMoi(); };
+  $('#chua').ontoggle = e => { moChua = e.target.open; };
+  $('#tu-b').onchange = async e => { await goi('/api/tu_dong_B', {bat: e.target.checked}); lamMoi(); };
+  document.querySelectorAll('[data-b]').forEach(b => b.onclick = async () => { await goi('/api/mo_B', {mssv: b.dataset.b, th: b.dataset.th}); lamMoi(); });
+}
+// Khung nạp danh sách nằm ngoài #trang: bảng được vẽ lại 3 giây một lần, không được làm mất tệp đang chọn.
+let tepDS = null;
+async function guiDS(ap_dung) {
+  const kq = $('#ds-kq');
+  let x;
+  try { x = await goi('/api/nap_ds', {...tepDS, ap_dung}); } catch (e) { kq.innerHTML = '<p class="loi">Không gửi được tệp lên máy chủ. Thử lại.</p>'; return; }
+  if (x.can_dang_nhap) return dangNhap();
+  if (x.ap_dung) { kq.innerHTML = `<p style="color:var(--xanh);font-weight:700">Đã áp dụng danh sách ${x.hang.length} thí sinh.</p>`; $('#ds-tep').value = ''; tepDS = null; lamMoi(); return; }
+  const loi = x.loi || [], canh = x.canh || [], hang = x.hang || [];
+  const dots = [...new Set(hang.map(h => h.dot))].sort((a, b) => a - b);
+  kq.innerHTML = `<p><b>${thoat(tepDS.ten)}</b>: đọc được ${hang.length} thí sinh${dots.length ? ' (' + dots.map(d => `Đợt ${d}: ${hang.filter(h => h.dot === d).length}`).join(', ') + ')' : ''}.</p>
+    ${loi.length ? `<p class="canh">Còn ${loi.length} lỗi, sửa trong tệp rồi chọn lại tệp:</p><ul class="ds-loi">${loi.map(s => `<li>${thoat(s)}</li>`).join('')}</ul>` : ''}
+    ${canh.length ? `<ul class="ds-canh">${canh.map(s => `<li>${thoat(s)}</li>`).join('')}</ul>` : ''}
+    ${hang.length ? `<div class="xem-ds"><table><thead><tr><th>Đợt</th><th>STT</th><th>MSSV</th><th>Họ và tên</th></tr></thead><tbody>
+      ${hang.map(h => `<tr><td class="so">${h.dot}</td><td class="so">${h.stt}</td><td>${h.mssv}</td><td>${thoat(h.ho_ten)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${!loi.length && hang.length ? '<button class="chinh" id="ds-ap-dung">Áp dụng danh sách này</button>' : ''}`;
+  const n = $('#ds-ap-dung'); if (n) n.onclick = () => guiDS(true);
+}
+$('#ds-tep').onchange = async e => {
+  const f = e.target.files[0];
+  $('#ds-kq').innerHTML = '';
+  if (!f) return;
+  const u8 = new Uint8Array(await f.arrayBuffer());
+  let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  tepDS = {ten: f.name, du_lieu: btoa(s)};
+  guiDS(false);
+};
+lamMoi();
+</script>
+</body>
+</html>
