@@ -1,6 +1,8 @@
 -- ls_1000: lược đồ ls (thi Y3, Y6 khoa Ngoại trên mạng), bảng, thu quyền, hàm phụ trợ.
 -- Đặc tả: Ke_hoach_app_thi_chung/DAC_TA_L0_HAM_LS_v0.1.md mục 2, 3. Chạy lại được nhiều lần.
 -- Không đụng lược đồ xq, th của XQ. Thứ tự chạy: ls_1000 → ls_1001 → ls_1002 → ls_1003 (→ ls_1900 chỉ dự án thử).
+-- Chạy lại khi đã có lược đồ thì không khóa bảng nào (cột, chỉ mục, RLS chỉ làm khi còn thiếu): ALTER TABLE, CREATE INDEX
+-- khóa bảng trước khi xét IF NOT EXISTS, từng gây deadlock với ls_luu, ls_nop đang chạy (08/12 14:30, phép kiểm 40 máy của L4).
 
 create extension if not exists pgcrypto with schema extensions;
 create schema if not exists ls;
@@ -33,7 +35,11 @@ create table if not exists ls.dot (
   tao_luc timestamptz not null default now()
 );
 -- an: đợt ẩn (phép kiểm của các gói chạy song song): không tự được chọn, chỉ vào bằng dot=<mã đợt>; không tính khi xét "một đợt mở".
-alter table ls.dot add column if not exists an boolean not null default false;
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'ls' and table_name = 'dot' and column_name = 'an') then
+    alter table ls.dot add column an boolean not null default false;
+  end if;
+end $$;
 
 create table if not exists ls.ma_de (
   ma_dot text not null references ls.dot (ma_dot) on delete cascade,
@@ -135,8 +141,6 @@ create table if not exists ls.phien (
   canh_thiet_bi int not null default 0,
   sua_luc timestamptz not null default now()
 );
-create index if not exists phien_dot_mssv_idx on ls.phien (ma_dot, mssv);
-create index if not exists phien_sua_idx on ls.phien (ma_dot, sua_luc);
 
 create table if not exists ls.hien_hanh (
   ma_dot text not null references ls.dot (ma_dot) on delete cascade,
@@ -183,7 +187,6 @@ create table if not exists ls.bai_nop (
   nhan_luc timestamptz not null default now(),
   unique (ma_dot, thu_muc, ten)
 );
-create index if not exists bai_nop_mssv_idx on ls.bai_nop (ma_dot, mssv, th);
 
 create table if not exists ls.nhat_ky (
   id bigserial primary key,
@@ -191,7 +194,6 @@ create table if not exists ls.nhat_ky (
   luc timestamptz not null default now(),
   dong text not null
 );
-create index if not exists nhat_ky_dot_idx on ls.nhat_ky (ma_dot, id);
 
 create table if not exists ls.the_gt (
   the text primary key,
@@ -234,9 +236,15 @@ create table if not exists ls.kiem_may (
 
 -- ===== RLS bật trên mọi bảng, không chính sách nào; không quyền cho vai API =====
 do $$ declare t text; begin
-  for t in select tablename from pg_tables where schemaname = 'ls' loop
+  for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'ls' and c.relkind = 'r' and not c.relrowsecurity loop
     execute format('alter table ls.%I enable row level security', t);
   end loop;
+  -- chỉ mục: tạo khi chưa có
+  if to_regclass('ls.phien_dot_mssv_idx') is null then create index phien_dot_mssv_idx on ls.phien (ma_dot, mssv); end if;
+  if to_regclass('ls.phien_sua_idx') is null then create index phien_sua_idx on ls.phien (ma_dot, sua_luc); end if;
+  if to_regclass('ls.bai_nop_mssv_idx') is null then create index bai_nop_mssv_idx on ls.bai_nop (ma_dot, mssv, th); end if;
+  if to_regclass('ls.nhat_ky_dot_idx') is null then create index nhat_ky_dot_idx on ls.nhat_ky (ma_dot, id); end if;
 end $$;
 revoke all on all tables in schema ls from public, anon, authenticated;
 revoke all on all sequences in schema ls from public, anon, authenticated;
