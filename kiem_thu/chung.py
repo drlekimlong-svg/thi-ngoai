@@ -23,6 +23,8 @@ BI_MAT = Path(r'K:\CLB NGOẠI KHOA\XQ BỤNG 2026-2027\APP THI ONLINE\BI_MAT')
 DU_LIEU = KHO / 'kiem_thu' / '_du_lieu'
 KET_QUA = KHO / 'kiem_thu' / '_ket_qua'
 TIEN_TO = 'KT'          # ma_dot của mọi đợt do bộ kiểm tạo bắt đầu bằng KT
+LAN = f'{TIEN_TO}{time.strftime("%Y%m%d%H%M%S")}{secrets.token_hex(2)}_'  # tiền tố riêng của lần chạy này: chỉ đợt mang nó là của mình
+_SO_DOT = iter(range(1, 1000))
 UA_SEB = 'ThiNgoaiSEB'  # quy ước L3
 UA_MAY = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 ThiNgoaiSEB/1 kiem-thu-L6'
 UA_CHROME = UA_MAY.replace(' ThiNgoaiSEB/1', '')
@@ -175,7 +177,7 @@ class DotGia:
         g = APP[doi_tuong] / 'Giam_thi_MAT'
         self.noi_dung = doc(g / 'noi_dung_de_chay_thu.json')
         self.bank = doc(g / 'noi_dung_tn_chay_thu.json') if doi_tuong == 'Y3' else None
-        self.ma_dot = ma_dot or f'{TIEN_TO}{time.strftime("%Y%m%d%H%M%S")}{secrets.token_hex(2)}'
+        self.ma_dot = ma_dot or f'{LAN}{next(_SO_DOT):02d}'
         self.muoi = secrets.token_hex(16)
         self.ma = {'giam_thi': tao_ma(), 'trac_nghiem': tao_ma(), 'de': {s: {'A': tao_ma(), 'B': tao_ma()} for s in self.noi_dung}}
         self.de = sorted(self.noi_dung)
@@ -208,9 +210,9 @@ class DotGia:
         return goi
 
     def dua_len(self, sb):
-        # ls_cc_dua_len đóng đợt cùng đối tượng đang mở: chỉ cho đóng đợt KT* của bộ kiểm, trừ khi có --dong_dot_khac
+        # ls_cc_dua_len đóng đợt cùng đối tượng đang mở: chỉ cho đóng đợt của chính lần chạy này, trừ khi có --dong_dot_khac
         khac = [d['ma_dot'] for d in sb.cc('ls_cc_tinh_trang', {}).get('dot') or []
-                if d.get('mo') and d.get('doi_tuong') == self.doi_tuong and not str(d.get('ma_dot')).startswith(TIEN_TO)]
+                if d.get('mo') and d.get('doi_tuong') == self.doi_tuong and not str(d.get('ma_dot')).startswith(LAN)]
         if khac and not DONG_DOT_KHAC:
             raise LoiKiem(f'dừng: {len(khac)} đợt {self.doi_tuong} của phiên khác đang mở trên dự án thử (chạy lại sau, hoặc --dong_dot_khac)')
         kq = sb.cc('ls_cc_dua_len', self.goi_dua_len(True))
@@ -261,30 +263,10 @@ def keo_ve(sb, ma_dot, thu_muc):
             return len(sha), sha, dau
 
 
-def don_dot(sb, ma_dot):
-    """Đóng rồi xóa một đợt của bộ kiểm qua ls_cc_xoa_dot (đủ sha); trả True nếu đã xóa."""
-    import tempfile
-    sb.cc('ls_cc_dong_dot', {'ma_dot': ma_dot})
-    with tempfile.TemporaryDirectory() as t:
-        try:
-            _, sha, _ = keo_ve(sb, ma_dot, t)
-        except LoiKiem:
-            return False
-    return bool(sb.cc('ls_cc_xoa_dot', {'ma_dot': ma_dot, 'sha': sha}).get('ok'))
-
-
-def don_sach(sb, cac_dot):
-    """Dọn dữ liệu giả. Chỉ gọi ls_kiem_xoa_het (xóa sạch ls.*) khi trên dự án thử không có gì khác ngoài đồ của bộ kiểm:
-    không đợt nào ngoài KT*, không bản ghi kiểm tra máy nào của MSSV thật. Ngược lại chỉ xóa từng đợt KT* của mình."""
-    tt = sb.cc('ls_cc_tinh_trang', {})
-    km = sb.cc('ls_cc_kiem_may', {})
-    khac = [x for x in (tt.get('dot') or []) if not str(x.get('ma_dot', '')).startswith(TIEN_TO)]
-    may_that = [x for x in (km.get('ds') or km.get('kiem_may') or km.get('_gia_tri') or []) if isinstance(x, dict) and not str(x.get('mssv', '')).startswith('9999')]
-    if tt.get('ok') and km.get('ok', True) and not khac and not may_that:
-        kq = sb.cc('ls_kiem_xoa_het', {})
-        return 'ls_kiem_xoa_het: ' + ('đạt' if kq.get('ok') else f'LỖI {gon(kq)}')
-    xong = [m for m in cac_dot if don_dot(sb, m)]
-    return f'trên dự án thử còn {len(khac)} đợt khác, {len(may_that)} bản ghi kiểm tra máy thật: chỉ xóa riêng {len(xong)}/{len(cac_dot)} đợt KT*'
+def don_sach(sb):
+    """Xóa mọi đợt của LẦN CHẠY NÀY (tiền tố LAN). Không bao giờ xóa sạch ls.*: phiên khác, kiểm tra máy thật vẫn còn."""
+    kq = sb.cc('ls_kiem_xoa_het', {'tien_to': LAN})
+    return f'ls_kiem_xoa_het(tien_to của lần chạy): ' + (f'xóa {kq.get("so_dot")} đợt' if kq.get('ok') else f'LỖI {gon(kq)}')
 
 
 # ---------------------------------------------------------------- thí sinh giả (mô phỏng app_mau.html chế độ máy chủ)

@@ -6,7 +6,7 @@
   thêm --dong_dot_khac cho phép chạy khi trên dự án thử đang có đợt Y3/Y6 khác mở (phép kiểm sẽ đóng đợt đó)
 
 Kết quả: kiem_thu\\_ket_qua\\<giờ>\\ket_qua.json, tom_tat.md. Mã thoát 0 khi mọi phép đã chạy đều đạt.
-Dọn: không có gì khác trên dự án thử thì ls_kiem_xoa_het; có thì chỉ xóa các đợt KT* của lần chạy này.
+Dọn: ls_kiem_xoa_het với tiền tố riêng của lần chạy (KT<giờ><hex>_): chỉ xóa đợt do lần chạy này tạo.
 """
 import argparse
 import json
@@ -19,7 +19,7 @@ if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
 
 import chung  # noqa: E402
-from chung import KET_QUA, TIEN_TO, KetQua, Supabase, don_sach  # noqa: E402
+from chung import KET_QUA, KetQua, LoiKiem, Supabase, don_sach  # noqa: E402
 import lk_ham  # noqa: E402
 import lk04_lk10  # noqa: E402
 import lk05_tai  # noqa: E402
@@ -62,11 +62,6 @@ def main():
     sb = Supabase()
     sb.tra_loi = []
     co = ham_co(sb)
-    tt = sb.cc('ls_cc_tinh_trang', {})
-    mo_khac = [d for d in tt.get('dot') or [] if d.get('mo') and not str(d.get('ma_dot')).startswith(TIEN_TO)]
-    if mo_khac and not a.dong_dot_khac and any(x not in ('LK01', 'LK03') for x in chon):
-        sys.exit(f'Dừng: dự án thử đang có {len(mo_khac)} đợt {", ".join(sorted({d.get("doi_tuong") for d in mo_khac}))} khác đang mở '
-                 '(có thể phiên khác đang thử). Chạy lại với --dong_dot_khac nếu chắc chắn được phép đóng.')
     gio = time.strftime('%Y%m%d-%H%M%S')
     print(f'Bộ kiểm L6 – {time.strftime("%d/%m/%Y %H:%M")} – dự án thử')
     ket, dang_ky, ngu_canh = [], [], {}
@@ -81,7 +76,10 @@ def main():
                 ket.append(HAM[ma](sb, dang_ky, ngu_canh, **({'so_may': a.so_may} if ma == 'LK05' else {}))
                            if ma in ('LK04', 'LK10', 'LK05') else HAM[ma](sb, dang_ky))
             except Exception as e:  # một phép lỗi không dừng cả bộ
-                ket.append(KetQua(ma, 'lỗi khi chạy').xong(f'{e!r} | {traceback.format_exc(limit=3)[-600:]}'))
+                if isinstance(e, LoiKiem) and str(e).startswith('dừng'):  # đợt của phiên khác đang mở: không chạy, không tính hỏng
+                    ket.append({'ma': ma, 'ten': 'CHƯA CHẠY: ' + str(e), 'dat': None, 'muc': [], 'so_lieu': {}, 'giay': 0})
+                else:
+                    ket.append(KetQua(ma, 'lỗi khi chạy').xong(f'{e!r} | {traceback.format_exc(limit=3)[-600:]}'))
         r = ket[-1]
         if ma in TAY and ma in HAM:
             r['ten'] += f' (phần tay: kiem_thu\\{TAY[ma]})'
@@ -90,7 +88,7 @@ def main():
         for m in r['muc']:
             if not m[0]:
                 print(f'       ✗ {m[1]}' + (f' → {m[2]}' if m[2] else ''))
-    don = 'giữ dữ liệu giả (--giu)' if a.giu else (don_sach(sb, [d.ma_dot for d in dang_ky]) if dang_ky else 'không tạo dữ liệu')
+    don = 'giữ dữ liệu giả (--giu)' if a.giu else (don_sach(sb) if dang_ky else 'không tạo dữ liệu')
     print('Dọn:', don)
     for c in ngu_canh.values():
         if c.get('tam'):
