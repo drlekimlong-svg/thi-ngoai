@@ -1,7 +1,11 @@
 """Dựng tệp cấu hình Safe Exam Browser (.seb, XML plist không mã hóa, như Moodle tạo).
 
-  python dung_seb.py kiem_tra                               → seb/kiem_tra_may.seb (thoát không mật khẩu)
-  python dung_seb.py thi y3 --mat <tệp MẬT> [--du_an thu]   → seb/thi_y3.seb (mật khẩu thoát ngẫu nhiên)
+  python dung_seb.py kiem_tra --du_an thu                 → seb/kiem_tra_may_thu.seb (thoát không mật khẩu)
+  python dung_seb.py thi y3 --du_an thu --mat <tệp MẬT>   → seb/thi_y3_thu.seb (mật khẩu thoát ngẫu nhiên)
+  --du_an that: tệp không đuôi (kiem_tra_may.seb, thi_y3.seb) cho dự án thi thật.
+
+Tệp nào cũng ghi rõ ?du_an= ở trang mở đầu: SEB mở trang theo tệp, không theo tab Chrome đang mở,
+nên không để trang tự chọn dự án (chọn sai thì phiếu thử lưu vào dự án thi thật).
 
 Mật khẩu thoát chỉ ghi vào tệp --mat (nối thêm, kèm giờ), không in ra màn hình; tệp .seb chỉ giữ băm SHA-256.
 Hai loại tệp dùng chung mọi cài đặt (bộ gõ, tải tệp, chương trình bị cấm) để kiểm tra máy đúng như ngày thi.
@@ -48,19 +52,20 @@ def main():
     ap.add_argument('loai', choices=['kiem_tra', 'thi'])
     ap.add_argument('doi_tuong', nargs='?', choices=['y3', 'y6'])
     ap.add_argument('--mat', help='tệp MẬT nhận mật khẩu thoát (bắt buộc với "thi")')
-    ap.add_argument('--du_an', choices=['thu', 'that'], help='thêm ?du_an= vào trang thi')
+    ap.add_argument('--du_an', choices=['thu', 'that'], required=True, help='dự án ghi vào trang mở đầu và đuôi tên tệp')
     a = ap.parse_args()
-    if a.loai == 'kiem_tra':
-        ra = ghi('kiem_tra_may.seb', cau_hinh(GOC + 'kiem-tra/', '', GOC + 'kiem-tra/thoat.html'))
+    duoi = '_thu' if a.du_an == 'thu' else ''
+    if a.loai == 'kiem_tra':   # quitURL không kèm ?du_an: nút Thoát của trang mở thoat.html trơn
+        ra = ghi(f'kiem_tra_may{duoi}.seb', cau_hinh(GOC + f'kiem-tra/?du_an={a.du_an}', '', GOC + 'kiem-tra/thoat.html'))
         print('Đã ghi', ra)
         return
     if not a.doi_tuong or not a.mat:
         sys.exit('Thiếu đối tượng (y3|y6) hoặc --mat.')
     mk = ''.join(secrets.choice(CHU) for _ in range(12))   # 60 bit: băm nằm trong kho công khai nên phải đủ dài
-    url = GOC + a.doi_tuong + '/' + (f'?du_an={a.du_an}' if a.du_an else '')
-    ra = ghi(f'thi_{a.doi_tuong}.seb', cau_hinh(url, hashlib.sha256(mk.encode()).hexdigest()))
+    ten = f'thi_{a.doi_tuong}{duoi}.seb'
+    ra = ghi(ten, cau_hinh(GOC + f'{a.doi_tuong}/?du_an={a.du_an}', hashlib.sha256(mk.encode()).hexdigest()))
     with open(a.mat, 'a', encoding='utf-8') as f:
-        f.write(f'{datetime.datetime.now():%d/%m/%Y %H:%M}  Mật khẩu thoát SEB thi_{a.doi_tuong}.seb: {mk}\n')
+        f.write(f'{datetime.datetime.now():%d/%m/%Y %H:%M}  Mật khẩu thoát SEB {ten}: {mk}\n')
     print('Đã ghi', ra, '; mật khẩu thoát ghi vào', a.mat)
 
 

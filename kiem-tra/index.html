@@ -51,14 +51,15 @@ input:focus,textarea:focus{outline:2px solid var(--nhan);outline-offset:-1px}
     <p><b>Bước 1.</b> Đã cài Safe Exam Browser (SEB) thì bấm nút dưới đây, SEB sẽ tự mở trang này.</p>
     <div class="hang">
       <a class="nut-chinh" id="nut-seb" href="#">Kiểm tra máy bằng SEB</a>
-      <a class="nut-phu" id="tai-seb" href="../seb/kiem_tra_may.seb" download>Tải tệp kiem_tra_may.seb</a>
+      <a class="nut-phu" id="tai-seb" href="#" download>Tải tệp cấu hình SEB</a>
     </div>
-    <p class="ghi">SEB không tự mở: tải tệp kiem_tra_may.seb rồi bấm đúp tệp. Chưa cài SEB: tải ở trang chính thức safeexambrowser.org, mục Download.</p>
+    <p class="ghi">SEB không tự mở: bấm "Tải tệp cấu hình SEB" rồi bấm đúp tệp vừa tải. Chưa cài SEB: tải ở trang chính thức safeexambrowser.org, mục Download.</p>
   </div>
 
   <ul class="trang-thai">
     <li>Đang chạy trong Safe Exam Browser: <span id="tt-seb"></span></li>
     <li>Hệ điều hành: <b id="tt-hdh"></b></li>
+    <li>Kết quả lưu vào: <b id="tt-du-an"></b></li>
   </ul>
 
   <h2>1. Thông tin</h2>
@@ -161,6 +162,7 @@ async function gui() {
   if (!ho_ten || !/^[0-9A-Za-z]{5,15}$/.test(mssv) || !doi_tuong) return hienKQ('loi', 'Nhập đủ họ tên, MSSV (chỉ chữ số) và chọn khối.');
   if (luuDuoc === null) return hienKQ('loi', 'Làm mục 3: bấm Lưu tệp thử rồi trả lời máy có lưu được tệp không.');
   const CH = window.CAU_HINH || {};
+  if (!CH.url) return hienKQ('loi', 'Trang chưa nối máy chủ (dự án ' + thoat(CH.ten || '?') + ' chưa cấu hình). Báo lớp trưởng.');
   const nut = $('#nut-gui'); nut.disabled = true; hienKQ('chua', 'Đang gửi…');
   try {
     const r = await fetch(CH.url + '/rest/v1/rpc/ls_kt_ghi', {method: 'POST',
@@ -188,7 +190,11 @@ $('#tt-hdh').textContent = HDH;
 $('#cau-mau').textContent = CAU;
 $('#hop-mo-seb').hidden = coSEB;
 $('#nut-thoat').hidden = !coSEB;
-$('#nut-seb').href = new URL('../seb/kiem_tra_may.seb', location.href).href.replace(/^http(s?):/, 'seb$1:');   // sebs:// = SEB tải tệp qua https
+// Tệp .seb ghi sẵn dự án (SEB mở trang theo tệp, không theo tab này): lấy đúng tệp của dự án trang đang dùng
+const DU_AN = (window.CAU_HINH || {}).ten, TEP_SEB = new URL('../seb/kiem_tra_may' + (DU_AN === 'thu' ? '_thu' : '') + '.seb', location.href).href;
+$('#tai-seb').href = TEP_SEB;
+$('#nut-seb').href = TEP_SEB.replace(/^http(s?):/, 'seb$1:');   // sebs:// = SEB tải tệp qua https
+$('#tt-du-an').textContent = DU_AN === 'thu' ? 'dự án THỬ (chạy thử, thi thử)' : DU_AN === 'that' ? 'dự án THẬT (kỳ thi)' : 'chưa rõ';
 $('#go-thu').addEventListener('input', kiemGo);
 $('#go-thu').addEventListener('paste', e => e.preventDefault());
 $('#go-thu').addEventListener('drop', e => e.preventDefault());

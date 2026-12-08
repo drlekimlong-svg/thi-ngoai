@@ -68,7 +68,8 @@ const nho = (k, v) => { try { if (v === undefined) return localStorage.getItem('
 let hen = 0, dot = nho('dot'), loc_th = nho('th'), moChua = true;
 // Bản trên mạng (chung/cau_noi.js): hỏi 5 giây một lần, không nạp danh sách, không có trang chuẩn bị.
 const TREN_MANG = !!window.THI_TREN_MANG, CHU_KY = TREN_MANG ? 5000 : 3000;
-const SEB_THI = new URL('../seb/thi_y6.seb', location.href).href.replace(/^http(s?):/, 'seb$1:');  // sebs:// = SEB tải tệp qua https
+// tệp .seb ghi sẵn dự án (SEB không theo tab Chrome): trang đang dùng dự án thử thì mở tệp _thu
+const SEB_THI = new URL('../seb/thi_y6' + ((window.CAU_HINH || {}).ten === 'thu' ? '_thu' : '') + '.seb', location.href).href.replace(/^http(s?):/, 'seb$1:');  // sebs:// = SEB tải tệp qua https
 
 async function goi(duong, du) {
   const r = await fetch(duong, {method: du ? 'POST' : 'GET', cache: 'no-store', credentials: 'same-origin',
