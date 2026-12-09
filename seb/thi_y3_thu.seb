@@ -16,6 +16,8 @@
 	<false/>
 	<key>downloadDirectoryWin</key>
 	<string></string>
+	<key>enableInjected</key>
+	<true/>
 	<key>hashedQuitPassword</key>
 	<string>5dd584b4af02f667625b565abd48d34a179a23423abdd765fd0a1f59a87e6afd</string>
 	<key>killExplorerShell</key>
@@ -117,6 +119,106 @@
 			<string></string>
 			<key>originalName</key>
 			<string>Viber.exe</string>
+			<key>os</key>
+			<integer>1</integer>
+			<key>strongKill</key>
+			<false/>
+			<key>user</key>
+			<string></string>
+		</dict>
+		<dict>
+			<key>active</key>
+			<true/>
+			<key>currentUser</key>
+			<false/>
+			<key>description</key>
+			<string></string>
+			<key>executable</key>
+			<string>AutoHotkey.exe</string>
+			<key>identifier</key>
+			<string></string>
+			<key>originalName</key>
+			<string>AutoHotkey.exe</string>
+			<key>os</key>
+			<integer>1</integer>
+			<key>strongKill</key>
+			<false/>
+			<key>user</key>
+			<string></string>
+		</dict>
+		<dict>
+			<key>active</key>
+			<true/>
+			<key>currentUser</key>
+			<false/>
+			<key>description</key>
+			<string></string>
+			<key>executable</key>
+			<string>AutoHotkeyU64.exe</string>
+			<key>identifier</key>
+			<string></string>
+			<key>originalName</key>
+			<string>AutoHotkeyU64.exe</string>
+			<key>os</key>
+			<integer>1</integer>
+			<key>strongKill</key>
+			<false/>
+			<key>user</key>
+			<string></string>
+		</dict>
+		<dict>
+			<key>active</key>
+			<true/>
+			<key>currentUser</key>
+			<false/>
+			<key>description</key>
+			<string></string>
+			<key>executable</key>
+			<string>AutoHotkeyU32.exe</string>
+			<key>identifier</key>
+			<string></string>
+			<key>originalName</key>
+			<string>AutoHotkeyU32.exe</string>
+			<key>os</key>
+			<integer>1</integer>
+			<key>strongKill</key>
+			<false/>
+			<key>user</key>
+			<string></string>
+		</dict>
+		<dict>
+			<key>active</key>
+			<true/>
+			<key>currentUser</key>
+			<false/>
+			<key>description</key>
+			<string></string>
+			<key>executable</key>
+			<string>AutoHotkey64.exe</string>
+			<key>identifier</key>
+			<string></string>
+			<key>originalName</key>
+			<string>AutoHotkey64.exe</string>
+			<key>os</key>
+			<integer>1</integer>
+			<key>strongKill</key>
+			<false/>
+			<key>user</key>
+			<string></string>
+		</dict>
+		<dict>
+			<key>active</key>
+			<true/>
+			<key>currentUser</key>
+			<false/>
+			<key>description</key>
+			<string></string>
+			<key>executable</key>
+			<string>AutoHotkey32.exe</string>
+			<key>identifier</key>
+			<string></string>
+			<key>originalName</key>
+			<string>AutoHotkey32.exe</string>
 			<key>os</key>
 			<integer>1</integer>
 			<key>strongKill</key>

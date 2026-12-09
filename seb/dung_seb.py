@@ -16,7 +16,8 @@ from pathlib import Path
 GOC = 'https://drlekimlong-svg.github.io/thi-ngoai/'
 UA_SEB = 'ThiNgoaiSEB/1'   # hàm ls_* và trang so chuỗi 'ThiNgoaiSEB'
 CHU = 'abcdefghjkmnpqrstuvwxyz23456789'   # bỏ chữ dễ nhầm: i, l, o, 0, 1
-CAM = ['Zalo.exe', 'Messenger.exe', 'Telegram.exe', 'UltraViewer_Desktop.exe', 'Viber.exe']   # Windows; SEB còn danh sách cấm sẵn có (AnyDesk, TeamViewer, Discord, Zoom…)
+CAM = ['Zalo.exe', 'Messenger.exe', 'Telegram.exe', 'UltraViewer_Desktop.exe', 'Viber.exe',   # Windows; SEB còn danh sách cấm sẵn có (AnyDesk, TeamViewer, Discord, Zoom…)
+       'AutoHotkey.exe', 'AutoHotkeyU64.exe', 'AutoHotkeyU32.exe', 'AutoHotkey64.exe', 'AutoHotkey32.exe']   # gõ tự động: cho phím gửi vào (enableInjected) thì phải cấm
 
 
 def cau_hinh(start_url, bam_mat_khau, quit_url=''):
@@ -36,6 +37,9 @@ def cau_hinh(start_url, bam_mat_khau, quit_url=''):
         # Windows: tắt explorer thay vì tạo màn hình riêng, để Unikey, EVKey (móc bàn phím trên màn hình gốc) vẫn gõ được
         'createNewDesktop': False,
         'killExplorerShell': True,
+        # SEB 3.10 chặn phím do chương trình khác gửi vào (UniKey, EVKey gửi chữ có dấu đúng kiểu này); 3.10.3 cho bật lại.
+        # shortcut: bản 3.10.0–3.10.2 không có khóa này nên vẫn chặn: sinh viên phải cài bản mới nhất.
+        'enableInjected': True,
         'prohibitedProcesses': [{'active': True, 'os': 1, 'executable': t, 'originalName': t, 'description': '',
                                  'identifier': '', 'user': '', 'currentUser': False, 'strongKill': False} for t in CAM],
     }
