@@ -29,7 +29,7 @@ input[type=text],textarea{font:inherit;font-size:16px;width:100%;border:1px soli
 textarea{min-height:4.5em;resize:vertical}
 input:focus,textarea:focus{outline:2px solid var(--nhan);outline-offset:-1px}
 .hang2{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px}
-.cau-mau{background:#fffdf6;border:1px dashed var(--vien);border-radius:6px;padding:8px 12px;font-size:17px}
+.cau-mau{background:#fffdf6;border:1px dashed var(--vien);border-radius:6px;padding:8px 12px;font-size:17px;user-select:none;-webkit-user-select:none}
 .kq{font-size:14.5px;min-height:1.5em;margin:6px 0 0}
 .kq.dat{color:var(--xanh);font-weight:700}
 .kq.sai{color:var(--do)}
@@ -130,9 +130,13 @@ function thietBi() {
 
 // So câu gõ: bỏ khác biệt hoa thường, khoảng trắng, dấu câu; giữ dấu tiếng Việt
 const chuan = s => s.normalize('NFC').toLowerCase().replace(/[.,;:!?]/g, ' ').replace(/\s+/g, ' ').trim();
-let goDung = false, luuDuoc = null;
+let goDung = false, luuDuoc = null, goTruoc = '';
 
-function kiemGo() {
+// SEB tự chèn chữ dán (bộ nhớ tạm riêng của SEB, nghe sự kiện paste trước trang) rồi báo input insertFromPaste: xóa lại
+function kiemGo(e) {
+  const o = $('#go-thu');
+  if (e && /^insertFrom(Paste|Drop)/.test(e.inputType || '')) { o.value = goTruoc; $('#kq-go').textContent = 'Không dán được: hãy tự gõ câu mẫu.'; $('#kq-go').className = 'kq sai'; goDung = false; return; }
+  goTruoc = o.value;
   const go = chuan($('#go-thu').value), mau = chuan(CAU), kq = $('#kq-go');
   goDung = go === mau;
   if (!go) { kq.textContent = ''; kq.className = 'kq'; return; }
