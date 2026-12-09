@@ -40,8 +40,8 @@ def cau_hinh(start_url, bam_mat_khau, quit_url=''):
         # SEB 3.10 chặn phím do chương trình khác gửi vào (UniKey, EVKey gửi chữ có dấu đúng kiểu này); 3.10.3 cho bật lại.
         # shortcut: bản 3.10.0–3.10.2 không có khóa này nên vẫn chặn: sinh viên phải cài bản mới nhất.
         'enableInjected': True,
-        # SEB mặc định có bộ nhớ tạm riêng và tự chèn chữ dán, trang không chặn được: chặn hẳn sao chép, dán (1 = Block)
-        'clipboardPolicy': 1,
+        # Không đặt clipboardPolicy: mặc định Isolated (bộ nhớ tạm riêng của SEB, xóa bộ nhớ tạm của máy) cho chép trong đề,
+        # dán vào bài làm như anh Long cho phép (09/12), không dán được chữ từ ngoài SEB. Block thì chặn cả chép trong đề.
         'prohibitedProcesses': [{'active': True, 'os': 1, 'executable': t, 'originalName': t, 'description': '',
                                  'identifier': '', 'user': '', 'currentUser': False, 'strongKill': False} for t in CAM],
     }

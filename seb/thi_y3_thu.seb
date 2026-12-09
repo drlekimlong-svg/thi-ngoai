@@ -12,8 +12,6 @@
 	<false/>
 	<key>browserUserAgent</key>
 	<string>ThiNgoaiSEB/1</string>
-	<key>clipboardPolicy</key>
-	<integer>1</integer>
 	<key>createNewDesktop</key>
 	<false/>
 	<key>downloadDirectoryWin</key>
