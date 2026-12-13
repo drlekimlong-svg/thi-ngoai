@@ -10,6 +10,8 @@
 	<true/>
 	<key>allowUploads</key>
 	<false/>
+	<key>allowVirtualMachine</key>
+	<true/>
 	<key>browserUserAgent</key>
 	<string>ThiNgoaiSEB/1</string>
 	<key>createNewDesktop</key>

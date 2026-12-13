@@ -40,6 +40,9 @@ def cau_hinh(start_url, bam_mat_khau, quit_url=''):
         # SEB 3.10 chặn phím do chương trình khác gửi vào (UniKey, EVKey gửi chữ có dấu đúng kiểu này); 3.10.3 cho bật lại.
         # shortcut: bản 3.10.0–3.10.2 không có khóa này nên vẫn chặn: sinh viên phải cài bản mới nhất.
         'enableInjected': True,
+        # Bỏ bước dò máy ảo: từ 3.10.1 bước này đọc cảm biến phần cứng, làm treo cả máy Dell Vostro 15-3568 của một sinh viên (13/12).
+        # Đổi lại SEB chạy được trong máy ảo; giám thị nhìn màn hình là thấy (anh Long chấp nhận 13/12).
+        'allowVirtualMachine': True,
         # Không đặt clipboardPolicy: mặc định Isolated (bộ nhớ tạm riêng của SEB, xóa bộ nhớ tạm của máy) cho chép trong đề,
         # dán vào bài làm như anh Long cho phép (09/12), không dán được chữ từ ngoài SEB. Block thì chặn cả chép trong đề.
         'prohibitedProcesses': [{'active': True, 'os': 1, 'executable': t, 'originalName': t, 'description': '',
