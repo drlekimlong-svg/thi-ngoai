@@ -70,7 +70,7 @@ begin
 end $$;
 
 -- Đưa đợt lên (tạo, hoặc thay khi gửi thay = true). Đợt đã có phiên: chỉ đổi được danh sách, bộ đề (không bỏ đề đã dùng cho ca),
--- tên, ngày, mã (băm lại); không đổi cơ sở. Đặt mo = true; đối tượng đã có đợt mở khác thì từ chối, trừ khi gửi dong_dot_khac.
+-- tên, ngày, mã (băm lại); không đổi cơ sở. Đặt mo = true; đối tượng đã có đợt mở khác thì từ chối (kèm dot_khac), trừ khi gửi dong_dot_khac (khóa đợt đó).
 create or replace function public.ls_cc_dua_len(d jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -129,9 +129,17 @@ begin
   khac := (select string_agg(ma_dot, ', ') from ls.dot where doi_tuong = dt and mo and not an and ma_dot <> md and not ls.that(x -> 'an'));
   if khac is not null then
     if not ls.that(d -> 'dong_dot_khac') then
-      return jsonb_build_object('ok', false, 'loi', 'Đối tượng ' || dt || ' đang có đợt khác mở (' || khac || '). Đóng đợt đó trước, hoặc gửi dong_dot_khac.');
+      return jsonb_build_object('ok', false, 'loi', 'Đối tượng ' || dt || ' đang có đợt khác mở (' || khac || '). Khóa đợt đó trước, hoặc gửi dong_dot_khac.',
+        'dot_khac', (select jsonb_agg(jsonb_build_object('ma_dot', o.ma_dot, 'ten_dot', o.ten_dot,
+                                                         'luc', to_char(o.tao_luc at time zone 'Asia/Ho_Chi_Minh', 'HH24:MI DD/MM'),
+                                                         'so_bai', (select count(*) from ls.bai_nop b where b.ma_dot = o.ma_dot)) order by o.tao_luc)
+                       from ls.dot o where o.doi_tuong = dt and o.mo and not o.an and o.ma_dot <> md));
     end if;
-    update ls.dot set mo = false where doi_tuong = dt and mo and not an and ma_dot <> md;
+    -- [16/12] đợt cũ còn mở thì KHÓA, không chỉ đóng (thi thử 16/12: 4 đợt Y6 nối nhau, đợt cũ chỉ đóng nên vẫn lưu, nộp được); bài giữ nguyên
+    insert into ls.nhat_ky (ma_dot, dong)
+    select ma_dot, 'KHÓA ĐỢT: đưa đợt mới ' || md || ' lên thay; thí sinh đợt này không làm tiếp, không nộp được nữa'
+      from ls.dot where doi_tuong = dt and mo and not an and ma_dot <> md;
+    update ls.dot set mo = false, khoa_luc = coalesce(khoa_luc, now()) where doi_tuong = dt and mo and not an and ma_dot <> md;
   end if;
 
   insert into ls.dot as q (ma_dot, doi_tuong, ten_dot, co_so, bo_mon, ngay_thi, ma_ky_thi, de_chon, tinh_huong, da_thi, cau_hinh, ma_gt_bam, muoi,
