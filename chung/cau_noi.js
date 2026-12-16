@@ -7,7 +7,7 @@
   var CH = window.CAU_HINH || {};
   var m = location.pathname.match(/\/(y3|y6)\//i);
   var DOI_TUONG = m ? m[1].toUpperCase() : '';
-  var GT = {dang_nhap: 1, tinh_hinh: 1, mo_ca: 1, dong_ca: 1, mo_B: 1, tu_dong_B: 1, doi_ma_phong: 1};   // hàm giám thị: ls_gt_<tên>, gửi kèm thẻ
+  var GT = {dang_nhap: 1, tinh_hinh: 1, mo_ca: 1, dong_ca: 1, mo_B: 1, tu_dong_B: 1, doi_ma_phong: 1, tong_ket: 1, khoa_dot: 1};   // hàm giám thị: ls_gt_<tên>, gửi kèm thẻ
 
   function nho(kho, k, v) {   // đọc (v bỏ trống) hoặc ghi sessionStorage/localStorage; trình duyệt chặn lưu thì bỏ qua
     try { if (v === undefined) return window[kho].getItem(k) || ''; window[kho].setItem(k, v); } catch (e) {}
@@ -99,6 +99,7 @@
       goiHam('ls_chao', d, {signal: hd.signal}).then(function (x) {
         clearTimeout(h);
         if (!x || !x.may_chu_thi) return daiDo((x && x.loi) || 'Máy chủ thi trả lời không đúng. Báo giám thị.');
+        if (x.da_khoa) return daiDo(x.loi);   // giám thị đã khóa đợt (16/12): không chạy app
         if (x.dot_thi) document.getElementById('dot-thi').textContent = JSON.stringify(x.dot_thi);
         Array.prototype.forEach.call(cho, function (s) {
           var n = document.createElement('script');

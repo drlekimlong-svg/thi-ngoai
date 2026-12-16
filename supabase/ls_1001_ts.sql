@@ -35,6 +35,9 @@ begin
     return jsonb_build_object('may_chu_thi', true, 'chay_thu', false, 'mssv', null, 'dot_thi', null, 'dot_mo', false) || ls.loi_dot(md, false);
   end if;
   select * into t from ls.dot where ma_dot = md;
+  if t.khoa_luc is not null then
+    return jsonb_build_object('may_chu_thi', true, 'chay_thu', t.chay_thu, 'mssv', null, 'dot_thi', null, 'dot_mo', false) || ls.loi_khoa(md);
+  end if;
   x := jsonb_build_object('ma_dot', t.ma_dot, 'co_so', t.co_so, 'bo_mon', t.bo_mon);
   if t.doi_tuong = 'Y6' then
     x := x || jsonb_build_object('ten_dot', t.ten_dot);
@@ -200,6 +203,13 @@ begin
     end if;
     perform ls.cap_ve(md, case when v_phan = 'TN' then m else '' end, case when v_phan = 'TN' then 'TN' else '' end, v_phan, v_de, tb);
   end if;
+  -- [16/12] Y6: MSSV đã nộp tình huống này thì không mở lại Phần A (thi thử 16/12: 7 lượt nộp lại cùng tình huống trong một đợt).
+  -- App gửi mssv, th khi mở Phần A; xét sau khi mã đúng để người ngoài không dò được ai đã nộp.
+  if t.doi_tuong = 'Y6' and v_phan = 'A' and coalesce(d ->> 'mssv', '') ~ '^\d{4,15}$'
+     and exists (select 1 from ls.bai_nop where ma_dot = md and mssv = d ->> 'mssv' and th = coalesce(d ->> 'th', '')) then
+    return jsonb_build_object('ok', false, 'da_nop', true,
+      'loi', 'MSSV ' || (d ->> 'mssv') || ' đã nộp Tình huống ' || (d ->> 'th') || ' rồi. Mỗi tình huống chỉ làm một lần; cần làm lại thì báo giám thị.');
+  end if;
 
   if v_phan = 'TN' then
     perform ls.khoa_ts(md, m);
@@ -273,9 +283,11 @@ begin
   if md is null then
     md := ls.chon_dot(d);
     x := ls.loi_dot(md, false);
-    if x is not null then
-      return x;
-    end if;
+  else
+    x := ls.loi_khoa(md);
+  end if;
+  if x is not null then
+    return x;
   end if;
   select * into t from ls.dot where ma_dot = md;
   y3 := t.doi_tuong = 'Y3';
@@ -382,9 +394,11 @@ begin
   if md is null then
     md := ls.chon_dot(d);
     x := ls.loi_dot(md, false);
-    if x is not null then
-      return x;
-    end if;
+  else
+    x := ls.loi_khoa(md);
+  end if;
+  if x is not null then
+    return x;
   end if;
   select * into t from ls.dot where ma_dot = md;
   y3 := t.doi_tuong = 'Y3';
@@ -494,7 +508,7 @@ declare
   x jsonb;
 begin
   x := ls.loi_dot(md, false);
-  if x is not null then
+  if x is not null and not ls.that(x -> 'da_khoa') then  -- chỉ đọc: đợt đã khóa vẫn trả lời bài đã nhận chưa
     return x;
   end if;
   y3 := (select doi_tuong = 'Y3' from ls.dot where ma_dot = md);
@@ -519,6 +533,9 @@ begin
   select * into r from ls.phien where phien = coalesce(d ->> 'phien', '');
   if not found or r.bi_thay then
     return jsonb_build_object('ok', false);
+  end if;
+  if ls.loi_khoa(r.ma_dot) is not null then
+    return ls.loi_khoa(r.ma_dot);
   end if;
   if r.thiet_bi is not null and r.thiet_bi is distinct from tb then  -- [Mới] chỉ đúng thiết bị của phiên
     return jsonb_build_object('ok', false, 'thiet_bi_khac', true);

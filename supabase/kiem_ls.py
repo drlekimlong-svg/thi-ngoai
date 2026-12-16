@@ -88,6 +88,7 @@ DAP_AN_GIA = 'DAPAN_KHONG_DUOC_LO_9z7'   # không bao giờ đưa lên; LK03 ki�
 TIEN_TO = 'KIEM_L1_'
 DE_Y3 = TIEN_TO + 'Y3_' + secrets.token_hex(3)
 DE_Y6 = TIEN_TO + 'Y6_' + secrets.token_hex(3)
+TEP_QUAN_TRI = Path(r'K:\THỰC TẬP LÂM SÀNG\claude_Y6\Ke_hoach_app_thi_chung\Quan_tri_MAT\ma_quan_tri_thu_MAT.txt')
 
 
 def noi_dung(de, phan):
@@ -142,13 +143,15 @@ def main():
             if ma == 200:
                 lot.append((b, dau))
     kiem('LK01 đọc thẳng 18 bảng ls (có, không Accept-Profile) đều bị từ chối', not lot, lot)
-    cc = ['ls_cc_dua_len', 'ls_cc_nap_tn', 'ls_cc_keo_ve', 'ls_cc_xoa_dot', 'ls_cc_tinh_trang', 'ls_cc_dong_dot', 'ls_cc_kiem_may', 'ls_kiem_xoa_het']
+    cc = ['ls_cc_dua_len', 'ls_cc_nap_tn', 'ls_cc_keo_ve', 'ls_cc_xoa_dot', 'ls_cc_tinh_trang', 'ls_cc_dong_dot', 'ls_cc_kiem_may', 'ls_cc_mo_khoa',
+          'ls_kiem_xoa_het']
     lot = [h for h in cc if DA.rpc(h, {})[0] == 200]
     kiem('LK01 khóa công khai gọi ls_cc_*, ls_kiem_* bị từ chối', not lot, lot)
     ma, kq = DA.sql("""select coalesce(json_agg(p.proname order by p.proname), '[]') ten from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                         where n.nspname = 'public' and p.proname like 'ls\\_%' and has_function_privilege('anon', p.oid, 'execute')""")
     anon = set(kq[0]['ten'])
-    cho = HAM_TS | {'ls_gt_dang_nhap', 'ls_gt_tinh_hinh', 'ls_gt_mo_ca', 'ls_gt_dong_ca', 'ls_gt_mo_B', 'ls_gt_tu_dong_B', 'ls_gt_doi_ma_phong', 'ls_kt_ghi'}
+    cho = HAM_TS | {'ls_gt_dang_nhap', 'ls_gt_tinh_hinh', 'ls_gt_mo_ca', 'ls_gt_dong_ca', 'ls_gt_mo_B', 'ls_gt_tu_dong_B', 'ls_gt_doi_ma_phong', 'ls_kt_ghi',
+                    'ls_gt_tong_ket', 'ls_gt_khoa_dot'}
     kiem('LK01 hàm ls_* anon gọi được đúng danh sách (thí sinh, giám thị, kiểm tra máy)', anon == cho, sorted(anon ^ cho))
     ma, kq = DA.sql("""select count(*) filter (where not c.relrowsecurity) khong_rls,
                               (select count(*) from pg_policies where schemaname = 'ls') chinh_sach,
@@ -187,7 +190,7 @@ def main():
     kiem('gt đăng nhập đúng (chuẩn hóa mã như Python)', kq.get('ok') and len(kq.get('the', '')) == 32, kq)
     THE = {**Y3, 'the': kq.get('the')}
     th3 = goi('ls_gt_tinh_hinh', THE)
-    khoa = {'ok', 'chay_thu', 'tu_dong_B', 'gio', 'dia_chi', 'hang', 'chua_vao', 'ds', 'ca', 'ds_de', 'da_thi', 'dot', 'ma_phong', 'seb_che_do'}
+    khoa = {'ok', 'chay_thu', 'tu_dong_B', 'gio', 'dia_chi', 'hang', 'chua_vao', 'ds', 'ca', 'ds_de', 'da_thi', 'dot', 'ma_phong', 'seb_che_do', 'khoa_luc'}
     kiem('gt tinh_hinh Y3 đúng khuôn', set(th3) == khoa and th3['ds'] == {'tong': 3, 'dot': [[1, 3]]} and len(th3['chua_vao']) == 3
          and th3['chua_vao'][0] == {'mssv': '99990001', 'ho_ten': 'Thí Sinh Một', 'dot': 1, 'stt': 1} and th3['ds_de'] == ['00', '99'], th3)
     MP = th3['ma_phong']
@@ -401,6 +404,82 @@ def main():
     kiem('gt tinh_hinh Y6 đúng khuôn (chua_vao loai cho_th2, dot.so_de)', th6.get('ok') and 'ca' not in th6
          and th6['chua_vao'] == [{'mssv': m6, 'ho_ten': TEN[m6], 'dot': 1, 'stt': 1, 'thieu': ['2'], 'loai': 'cho_th2'}]
          and th6['dot']['so_de'] == 1, th6)
+    THE6 = {**Y6, 'the': kq.get('the')}
+
+    # ===== [16/12] Y6 không mở lại tình huống đã nộp =====
+    kq = goi('ls_mo_de', {**Y6, 'de': '00', 'phan': 'A', 'ma': MA['00']['A'], 'mssv': m6, 'th': '1', 'thiet_bi': A6})
+    kiem('Y6 đã nộp TH1: mở lại Phần A TH1 bị từ chối (da_nop, không trả đề)', kq.get('ok') is False and kq.get('da_nop')
+         and 'đã nộp Tình huống 1' in kq.get('loi', '') and 'noi_dung' not in kq, kq)
+    kq = goi('ls_mo_de', {**Y6, 'de': '00', 'phan': 'A', 'ma': 'SAI-0002', 'mssv': m6, 'th': '1', 'thiet_bi': A6})
+    kiem('Y6 mã sai + MSSV đã nộp: chỉ báo sai mã (không lộ ai đã nộp)', kq == {'ok': False}, kq)
+    kq = goi('ls_mo_de', {**Y6, 'de': '00', 'phan': 'A', 'ma': MA['00']['A'], 'mssv': m6, 'th': '2', 'thiet_bi': A6})
+    kiem('Y6 TH2 chưa nộp: mở Phần A được', kq.get('ok') and 'noi_dung' in kq, kq)
+    p62 = ph()
+    goi('ls_luu', {**Y6, 'phien': p62, 'trang_thai': trang_thai(m6, '2', '00', 'A', may='05'), 'con_lai': 1200, 'thiet_bi': A6})
+
+    # ===== [16/12] Kiểm bài cuối buổi =====
+    tk = goi('ls_gt_tong_ket', THE6)
+    r6 = next((r for r in tk.get('hang', []) if r['mssv'] == m6), {})
+    kiem('tong_ket Y6: phần 1, 2; TH1 đã nộp (giờ, mã, 1 lần), TH2 đang làm Phần A', tk.get('ok') and tk['phan'] == ['1', '2'] and tk['khoa_luc'] is None
+         and r6.get('ho_ten') == TEN[m6] and r6['stt'] == 1 and r6['phan']['1'].get('so_lan') == 1 and len(r6['phan']['1'].get('ma', '')) == 14
+         and r6['phan']['2'].get('dang') == 'A', tk)
+    kq = goi('ls_gt_tong_ket', {**Y6, 'the': 'x' * 32})
+    kiem('tong_ket thẻ sai → can_dang_nhap', kq == {'ok': False, 'can_dang_nhap': True}, kq)
+
+    # ===== [16/12] Khóa đợt =====
+    kq = goi('ls_gt_khoa_dot', THE6)
+    kiem('giám thị khóa đợt Y6', kq.get('ok') and len(kq.get('khoa_luc') or '') == 8, kq)
+    kq = goi('ls_chao', Y6)
+    kiem('đợt đã khóa: chao báo kết thúc (không trả đợt)', kq.get('may_chu_thi') and kq.get('da_khoa') and kq.get('dot_thi') is None, kq)
+    kq = goi('ls_mo_de', {**Y6, 'de': '00', 'phan': 'B', 'ma': MA['00']['B'], 'thiet_bi': A6})
+    kiem('đợt đã khóa: không trả đề', kq.get('da_khoa') and 'noi_dung' not in kq, kq)
+    kq = goi('ls_luu', {**Y6, 'phien': p62, 'trang_thai': trang_thai(m6, '2', '00', 'A', may='05'), 'con_lai': 1100, 'thiet_bi': A6})
+    kiem('đợt đã khóa: không lưu (da_khoa)', kq.get('ok') is False and kq.get('da_khoa'), kq)
+    tep62, _ = tao_tep({**nd6, 'tinh_huong': '2'})
+    kq = goi('ls_nop', {**Y6, 'phien': p62, 'tep': tep62, 'thiet_bi': A6})
+    kiem('đợt đã khóa: không nộp (da_khoa)', kq.get('ok') is False and kq.get('da_khoa'), kq)
+    kq = goi('ls_tiep_tuc', {**Y6, 'phien': p62, 'thiet_bi': A6})
+    kiem('đợt đã khóa: không tiếp tục', kq.get('da_khoa') and 'ma' not in kq, kq)
+    kq = goi('ls_kiem_nop', {**Y6, 'mssv': m6, 'th': '1', 'sha256': h6})
+    kiem('đợt đã khóa: kiem_nop vẫn trả lời bài đã nhận', kq == {'ok': True, 'da_nhan': True}, kq)
+    kq = goi('ls_gt_dang_nhap', {**Y6, 'ma': MA['gt']})
+    kq2 = goi('ls_gt_tinh_hinh', {**Y6, 'the': kq.get('the')})
+    kq3 = goi('ls_gt_tong_ket', {**Y6, 'the': kq.get('the')})
+    kiem('đợt đã khóa: giám thị vẫn đăng nhập, xem tình hình, kiểm bài (khoa_luc)', kq.get('ok') and kq2.get('khoa_luc') and kq3.get('khoa_luc')
+         and len(kq3['hang']) == 1, (kq, kq2.get('khoa_luc'), kq3.get('khoa_luc')))
+    tt = goi('ls_cc_tinh_trang', {}, khoa='bi_mat')
+    x6 = next((x for x in tt.get('dot', []) if x['ma_dot'] == DE_Y6), {})
+    kiem('cc_tinh_trang: đợt đã khóa có khoa_luc, mo false', x6.get('khoa_luc') and x6.get('mo') is False, x6)
+
+    # ===== [16/12] Chỉ quản trị xóa đợt thật, mở khóa =====
+    MA_QT = TEP_QUAN_TRI.read_text('utf-8').strip()
+    kq = goi('ls_cc_mo_khoa', {'ma_dot': DE_Y6, 'ma_quan_tri': 'SAI-SAI'}, khoa='bi_mat')
+    kiem('mở khóa sai mã quản trị → từ chối', kq.get('ok') is False and kq.get('can_quan_tri'), kq)
+    kq = goi('ls_cc_mo_khoa', {'ma_dot': DE_Y6, 'ma_quan_tri': MA_QT}, khoa='bi_mat')
+    kq2 = goi('ls_luu', {**Y6, 'phien': p62, 'trang_thai': trang_thai(m6, '2', '00', 'A', may='05'), 'con_lai': 1000, 'thiet_bi': A6})
+    kiem('quản trị mở khóa: lưu lại được (đợt ẩn giữ mo)', kq.get('ok') and kq2 == {'ok': True}, (kq, kq2))
+    goi('ls_gt_khoa_dot', THE6)
+    bai6, sau = [], 0
+    while True:
+        kq = goi('ls_cc_keo_ve', {'ma_dot': DE_Y6, 'sau_id': sau}, khoa='bi_mat')
+        bai6 += kq['bai']
+        sau = kq['sau_id']
+        if not kq['con_bai']:
+            break
+    sha6 = {f"{b['thu_muc']}/{b['ten']}": hashlib.sha256(b['tep'].encode('utf-8')).hexdigest() for b in bai6}
+    DA.sql(f"update ls.dot set an = false where ma_dot = '{DE_Y6}' and khoa_luc is not null")  # giả đợt thật (đã khóa, không mở)
+    try:
+        kq = goi('ls_cc_xoa_dot', {'ma_dot': DE_Y6, 'sha': sha6}, khoa='bi_mat')
+        kq2 = goi('ls_cc_xoa_dot', {'ma_dot': DE_Y6, 'sha': sha6, 'ma_quan_tri': 'SAI-SAI'}, khoa='bi_mat')
+        kq3 = goi('ls_kiem_xoa_het', {'tien_to': DE_Y6}, khoa='bi_mat')
+        kiem('đợt thật: không mã / sai mã quản trị → không xóa; dọn theo tiền tố không xóa đợt thật', kq.get('can_quan_tri') and kq2.get('can_quan_tri')
+             and kq3.get('so_dot') == 0, (kq, kq2, kq3))
+        kq = goi('ls_kiem_xoa_het', {}, khoa='bi_mat')
+        kiem('xóa hết lược đồ không mã quản trị → từ chối', kq.get('ok') is False and kq.get('can_quan_tri'), kq)
+        kq = goi('ls_cc_xoa_dot', {'ma_dot': DE_Y6, 'sha': sha6, 'ma_quan_tri': MA_QT}, khoa='bi_mat')
+        kiem('đợt thật: đúng mã quản trị + đủ bài → xóa', kq.get('ok') and kq['so_bai'] == len(sha6) == 1, kq)
+    finally:
+        DA.sql(f"update ls.dot set an = true where ma_dot = '{DE_Y6}'")
 
     # ===== Thân lớn (bài + PDF base64) =====
     for kb in (300, 900):
@@ -435,6 +514,12 @@ def main():
     thieu1 = dict(list(sha.items())[1:])
     kq = goi('ls_cc_xoa_dot', {'ma_dot': DE_Y3, 'sha': thieu1}, khoa='bi_mat')
     kiem('xoa_dot thiếu một bài → từ chối, không xóa', kq.get('ok') is False and len(kq.get('thieu', [])) == 1, kq)
+
+    # ===== [16/12] Y3 đợt đã khóa: không vào =====
+    goi('ls_gt_khoa_dot', THE)
+    kq = goi('ls_vao', {**Y3, 'mssv': '99990001', 'ma_phong': MP, 'thiet_bi': A1})
+    kiem('Y3 đợt đã khóa: không vào', kq.get('ok') is False and kq.get('da_khoa'), kq)
+    goi('ls_cc_mo_khoa', {'ma_dot': DE_Y3, 'ma_quan_tri': TEP_QUAN_TRI.read_text('utf-8').strip()}, khoa='bi_mat')
 
     # ===== LK02 (phần cuối): đợt đã đóng =====
     goi('ls_cc_dong_dot', {'ma_dot': DE_Y3}, khoa='bi_mat')

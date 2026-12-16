@@ -7,10 +7,14 @@ declare
   tt text := nullif(d ->> 'tien_to', '');
   n int;
 begin
+  -- [16/12] thi thật có thể chạy trên dự án thử: theo tiền tố chỉ xóa đợt ẩn của phép kiểm; xóa hết thì đòi mã quản trị
   if tt is not null then
-    delete from ls.dot where starts_with(ma_dot, tt);  -- mọi bảng của đợt xóa theo (on delete cascade)
+    delete from ls.dot where starts_with(ma_dot, tt) and an;  -- mọi bảng của đợt xóa theo (on delete cascade)
     get diagnostics n = row_count;
     return jsonb_build_object('ok', true, 'so_dot', n);
+  end if;
+  if not ls.la_quan_tri(d ->> 'ma_quan_tri') then
+    return jsonb_build_object('ok', false, 'can_quan_tri', true, 'loi', 'Xóa hết lược đồ ls cần mã quản trị.');
   end if;
   select count(*) into n from ls.dot;
   delete from ls.dot where true;

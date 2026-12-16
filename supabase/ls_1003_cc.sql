@@ -273,6 +273,11 @@ begin
   if not exists (select 1 from ls.dot where ma_dot = md) then
     return jsonb_build_object('ok', false, 'loi', 'Không có đợt này trên mạng.');
   end if;
+  -- [16/12] chỉ quản trị xóa được đợt thật (đợt ẩn của phép kiểm thì công cụ kiểm thử tự dọn)
+  if not (select an from ls.dot where ma_dot = md) and not ls.la_quan_tri(d ->> 'ma_quan_tri') then
+    return jsonb_build_object('ok', false, 'can_quan_tri', true,
+      'loi', 'Chưa xóa gì: chỉ quản trị (thầy Long) xóa được đợt thi trên mạng. Bài vẫn giữ nguyên trên mạng.');
+  end if;
   perform ls.khoa_dot(md);
   select coalesce(array_agg(k order by k) filter (where not sha ? k), '{}'),
          coalesce(array_agg(k order by k) filter (where sha ? k and lower(sha ->> k) <> h), '{}')
@@ -297,7 +302,7 @@ end $$;
 create or replace function public.ls_cc_tinh_trang(d jsonb) returns jsonb
 language sql security definer set search_path = '' as $$
   select jsonb_build_object('ok', true, 'dot', coalesce(jsonb_agg(jsonb_build_object(
-    'ma_dot', x.ma_dot, 'doi_tuong', x.doi_tuong, 'ten_dot', x.ten_dot, 'co_so', x.co_so, 'ngay_thi', x.ngay_thi, 'mo', x.mo, 'chay_thu', x.chay_thu, 'an', x.an,
+    'ma_dot', x.ma_dot, 'doi_tuong', x.doi_tuong, 'ten_dot', x.ten_dot, 'co_so', x.co_so, 'ngay_thi', x.ngay_thi, 'mo', x.mo, 'chay_thu', x.chay_thu, 'an', x.an, 'khoa_luc', ls.epoch(x.khoa_luc),
     'tao_luc', ls.epoch(x.tao_luc),
     'so_thi_sinh', (select count(*) from ls.thi_sinh s where s.ma_dot = x.ma_dot and not s.ngoai_ds),
     'so_phien', (select count(*) from ls.phien p where p.ma_dot = x.ma_dot),
@@ -318,9 +323,32 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- [16/12] Mở khóa đợt (quản trị): bỏ khóa; mở lại nhận vào mới khi khối đó không có đợt khác đang mở.
+create or replace function public.ls_cc_mo_khoa(d jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  md text := d ->> 'ma_dot';
+  t ls.dot;
+  khac boolean;
+begin
+  if not ls.la_quan_tri(d ->> 'ma_quan_tri') then
+    return jsonb_build_object('ok', false, 'can_quan_tri', true, 'loi', 'Sai mã quản trị.');
+  end if;
+  select * into t from ls.dot where ma_dot = md;
+  if not found then
+    return jsonb_build_object('ok', false, 'loi', 'Không có đợt này trên mạng.');
+  end if;
+  perform ls.khoa_dot(md);
+  khac := exists (select 1 from ls.dot where doi_tuong = t.doi_tuong and mo and not an and ma_dot <> md);
+  update ls.dot set khoa_luc = null, mo = case when an then mo else not khac end where ma_dot = md;
+  perform ls.nk(md, 'MỞ KHÓA ĐỢT (quản trị)' || case when khac then ': đợt khác cùng khối đang mở nên chưa nhận vào mới' else '' end);
+  return jsonb_build_object('ok', true, 'mo', not khac);
+end $$;
+
 revoke execute on all functions in schema ls from public, anon, authenticated;
 revoke execute on function public.ls_kt_ghi(jsonb), public.ls_cc_kiem_may(jsonb), public.ls_cc_dua_len(jsonb), public.ls_cc_nap_tn(jsonb),
-  public.ls_cc_keo_ve(jsonb), public.ls_cc_xoa_dot(jsonb), public.ls_cc_tinh_trang(jsonb), public.ls_cc_dong_dot(jsonb) from public, anon, authenticated;
+  public.ls_cc_keo_ve(jsonb), public.ls_cc_xoa_dot(jsonb), public.ls_cc_tinh_trang(jsonb), public.ls_cc_dong_dot(jsonb),
+  public.ls_cc_mo_khoa(jsonb) from public, anon, authenticated;
 grant execute on function public.ls_kt_ghi(jsonb) to anon, authenticated, service_role;
 grant execute on function public.ls_cc_kiem_may(jsonb), public.ls_cc_dua_len(jsonb), public.ls_cc_nap_tn(jsonb), public.ls_cc_keo_ve(jsonb),
-  public.ls_cc_xoa_dot(jsonb), public.ls_cc_tinh_trang(jsonb), public.ls_cc_dong_dot(jsonb) to service_role;
+  public.ls_cc_xoa_dot(jsonb), public.ls_cc_tinh_trang(jsonb), public.ls_cc_dong_dot(jsonb), public.ls_cc_mo_khoa(jsonb) to service_role;

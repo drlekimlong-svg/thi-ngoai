@@ -35,7 +35,7 @@ declare
   x jsonb;
 begin
   x := ls.loi_dot(md, false);
-  if x is not null then
+  if x is not null and not ls.that(x -> 'da_khoa') then  -- đợt đã khóa: giám thị vẫn vào xem danh sách bài
     return x;
   end if;
   select * into t from ls.dot where ma_dot = md;
@@ -203,7 +203,8 @@ begin
                              'dot', (select coalesce(jsonb_agg(jsonb_build_array(dot_so, n) order by dot_so nulls first), '[]')
                                        from (select dot_so, count(*) n from ls.thi_sinh where ma_dot = md and not ngoai_ds group by dot_so) q)),
     -- [Mới]
-    'ma_phong', t.ma_phong, 'seb_che_do', coalesce(t.cau_hinh ->> 'seb', 'bao'));
+    'ma_phong', t.ma_phong, 'seb_che_do', coalesce(t.cau_hinh ->> 'seb', 'bao'),
+    'khoa_luc', case when t.khoa_luc is not null then ls.gio(t.khoa_luc) end);
   if y3 then
     x := x || jsonb_build_object(
       'ca', (select coalesce(jsonb_agg(jsonb_build_object('so', c.so, 'de', jsonb_build_object('1', c.de1, '2', c.de2), 'mo', c.mo, 'luc', c.luc,
@@ -356,8 +357,78 @@ exception when others then
   return ls.loi_may_chu(md, 'ls_gt_doi_ma_phong', sqlerrm);
 end $$;
 
+-- ===== [16/12] Kiểm bài cuối buổi: mỗi thí sinh (danh sách + người ngoài danh sách đã vào) một dòng, mỗi phần một ô =====
+-- Ô phần: đã nộp {nop: giờ, de, ma, toan_ven, so_lan} | đang làm {dang: giai đoạn, cach: giây từ tin cuối} | chưa vào {}.
+create or replace function public.ls_gt_tong_ket(d jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  md text := ls.dot_the(d);
+  t ls.dot;
+  ph text[];
+  hang jsonb;
+begin
+  if md is null then
+    return ls.can_dn();
+  end if;
+  select * into t from ls.dot where ma_dot = md;
+  ph := case when t.doi_tuong = 'Y3' then array['TN', '1', '2'] else array['1', '2'] end;
+  with ai as (
+    select s.mssv, s.ho_ten, s.dot_so, s.stt, s.ca, s.ngoai_ds from ls.thi_sinh s where s.ma_dot = md
+    union all
+    select x.mssv, null, null, null, null, true
+      from (select mssv from ls.hien_hanh where ma_dot = md union select mssv from ls.bai_nop where ma_dot = md) x
+     where not exists (select 1 from ls.thi_sinh s where s.ma_dot = md and s.mssv = x.mssv)
+  ), so as (
+    select ai.*, case when not ai.ngoai_ds then row_number() over (partition by ai.ngoai_ds, ai.dot_so order by ai.stt) end stt_dot from ai
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'mssv', so.mssv, 'dot', so.dot_so, 'stt', so.stt_dot, 'ngoai_ds', so.ngoai_ds, 'ca', so.ca,
+           'ho_ten', coalesce(so.ho_ten, (select p.ho_ten from ls.phien p where p.ma_dot = md and p.mssv = so.mssv
+                                           order by p.lan_cuoi desc nulls last limit 1)),
+           'phan', (select jsonb_object_agg(u, coalesce(
+               (select jsonb_build_object('nop', ls.gio(max(b.nhan_luc)), 'so_lan', count(*),
+                                          'de', (array_agg(b.de order by b.id desc))[1], 'ma', (array_agg(b.ma order by b.id desc))[1],
+                                          'toan_ven', bool_and(b.toan_ven))
+                  from ls.bai_nop b where b.ma_dot = md and b.mssv = so.mssv and b.th = u having count(*) > 0),
+               (select jsonb_build_object('dang', p.giai_doan, 'cach', trunc(extract(epoch from now() - coalesce(p.lan_cuoi, p.sua_luc)))::bigint)
+                  from ls.hien_hanh h join ls.phien p on p.phien = h.phien where h.ma_dot = md and h.mssv = so.mssv and h.th = u),
+               '{}'::jsonb)) from unnest(ph) u))
+         order by so.ngoai_ds, so.dot_so nulls last, so.stt nulls last, so.mssv collate "C"), '[]')
+    into hang from so;
+  return jsonb_build_object('ok', true, 'doi_tuong', t.doi_tuong, 'phan', to_jsonb(ph), 'gio', ls.gio(),
+    'khoa_luc', case when t.khoa_luc is not null then ls.gio(t.khoa_luc) end, 'hang', hang);
+exception when others then
+  return ls.loi_may_chu(md, 'ls_gt_tong_ket', sqlerrm);
+end $$;
+
+-- ===== [16/12] Khóa đợt (giám thị, sau khi kiểm đủ bài): đóng đợt và mọi ca, thí sinh không vào, lưu, nộp được nữa.
+-- Bài đã nộp giữ nguyên trên mạng; chỉ quản trị mở khóa (ls_cc_mo_khoa) hay xóa (ls_cc_xoa_dot). =====
+create or replace function public.ls_gt_khoa_dot(d jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  md text := ls.dot_the(d);
+  v timestamptz;
+  cu timestamptz;
+begin
+  if md is null then
+    return ls.can_dn();
+  end if;
+  perform ls.khoa_dot(md);
+  select khoa_luc into cu from ls.dot where ma_dot = md;
+  update ls.dot set khoa_luc = coalesce(khoa_luc, now()), mo = false where ma_dot = md returning khoa_luc into v;
+  update ls.ca set mo = false where ma_dot = md and mo;
+  if cu is null then
+    perform ls.nk(md, 'KHÓA ĐỢT (giám thị, ' || ls.ip() || '): thí sinh không vào, không lưu, không nộp được nữa; bài đã nộp vẫn giữ trên mạng');
+  end if;
+  return jsonb_build_object('ok', true, 'khoa_luc', ls.gio(v));
+exception when others then
+  return ls.loi_may_chu(md, 'ls_gt_khoa_dot', sqlerrm);
+end $$;
+
 revoke execute on all functions in schema ls from public, anon, authenticated;
 revoke execute on function public.ls_gt_dang_nhap(jsonb), public.ls_gt_tinh_hinh(jsonb), public.ls_gt_mo_ca(jsonb), public.ls_gt_dong_ca(jsonb),
-  public."ls_gt_mo_B"(jsonb), public."ls_gt_tu_dong_B"(jsonb), public.ls_gt_doi_ma_phong(jsonb) from public, anon, authenticated;
+  public."ls_gt_mo_B"(jsonb), public."ls_gt_tu_dong_B"(jsonb), public.ls_gt_doi_ma_phong(jsonb), public.ls_gt_tong_ket(jsonb),
+  public.ls_gt_khoa_dot(jsonb) from public, anon, authenticated;
 grant execute on function public.ls_gt_dang_nhap(jsonb), public.ls_gt_tinh_hinh(jsonb), public.ls_gt_mo_ca(jsonb), public.ls_gt_dong_ca(jsonb),
-  public."ls_gt_mo_B"(jsonb), public."ls_gt_tu_dong_B"(jsonb), public.ls_gt_doi_ma_phong(jsonb) to anon, authenticated, service_role;
+  public."ls_gt_mo_B"(jsonb), public."ls_gt_tu_dong_B"(jsonb), public.ls_gt_doi_ma_phong(jsonb), public.ls_gt_tong_ket(jsonb),
+  public.ls_gt_khoa_dot(jsonb) to anon, authenticated, service_role;

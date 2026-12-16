@@ -39,7 +39,17 @@ do $$ begin
   if not exists (select 1 from information_schema.columns where table_schema = 'ls' and table_name = 'dot' and column_name = 'an') then
     alter table ls.dot add column an boolean not null default false;
   end if;
+  -- khoa_luc: giám thị đã khóa đợt (ls_gt_khoa_dot): thí sinh không vào, không lưu, không nộp được nữa; bài đã nộp vẫn giữ (16/12)
+  if not exists (select 1 from information_schema.columns where table_schema = 'ls' and table_name = 'dot' and column_name = 'khoa_luc') then
+    alter table ls.dot add column khoa_luc timestamptz;
+  end if;
 end $$;
+
+-- Dấu băm sha256 của mã quản trị (chỉ thầy Long giữ mã, tệp MẬT trên máy thầy): ls_cc_xoa_dot, ls_cc_mo_khoa đòi mã này. Đặt bằng tay.
+create table if not exists ls.quan_tri (
+  id int primary key default 1 check (id = 1),
+  bam text not null
+);
 
 create table if not exists ls.ma_de (
   ma_dot text not null references ls.dot (ma_dot) on delete cascade,
@@ -378,14 +388,28 @@ begin
   return r;
 end $$;
 
--- Lỗi khi chọn đợt (null nếu chọn được). can_mo: hàm cần đợt đang mở.
+-- Đợt đã khóa (null nếu chưa). Hàm thí sinh gọi qua loi_dot, hoặc thẳng khi đã biết đợt từ phiên (ls_luu, ls_nop, ls_tiep_tuc).
+create or replace function ls.loi_khoa(p_ma_dot text) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object('ok', false, 'da_khoa', true, 'loi', 'Đợt thi đã kết thúc: giám thị đã khóa đợt. Bài đã nộp vẫn được lưu.')
+    from ls.dot where ma_dot = p_ma_dot and khoa_luc is not null
+$$;
+
+-- Lỗi khi chọn đợt (null nếu chọn được). can_mo: hàm cần đợt đang mở. Đợt đã khóa: lỗi da_khoa (bảng giám thị, ls_kiem_nop bỏ qua lỗi này).
 create or replace function ls.loi_dot(p_ma_dot text, can_mo boolean) returns jsonb
 language sql stable set search_path = '' as $$
   select case
     when p_ma_dot = '!nhieu' then jsonb_build_object('ok', false, 'loi', 'Có nhiều đợt đang mở: dùng đường dẫn riêng của đợt.')
     when p_ma_dot is null then jsonb_build_object('ok', false, 'loi', 'Chưa có đợt thi nào đang mở.')
+    when ls.loi_khoa(p_ma_dot) is not null then ls.loi_khoa(p_ma_dot)
     when can_mo and not (select mo from ls.dot where ma_dot = p_ma_dot) then jsonb_build_object('ok', false, 'loi', 'Chưa có đợt thi nào đang mở.')
   end
+$$;
+
+-- Mã quản trị đúng (so dấu băm trong ls.quan_tri).
+create or replace function ls.la_quan_tri(ma text) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (select 1 from ls.quan_tri where bam = encode(sha256(convert_to(coalesce(ma, ''), 'UTF8')), 'hex'))
 $$;
 
 -- Bộ đề của đợt cho một tình huống ('1', '2'; 'tat_ca' = hợp hai tình huống), lọc theo de_chon, xếp như Python sorted().

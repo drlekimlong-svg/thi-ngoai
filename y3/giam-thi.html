@@ -54,6 +54,13 @@ a.o-dem{color:inherit;text-decoration:none}
 .xem-ds{max-height:320px;overflow:auto;margin:8px 0}
 .ds-loi{color:var(--do);margin:6px 0;padding-left:20px}
 .ds-canh{color:var(--vang);margin:6px 0;padding-left:20px}
+#ket-thuc{margin:14px 18px;background:#fff;border:2px solid var(--nhan);border-radius:8px;padding:8px 14px}
+#ket-thuc h2{font-size:17px;margin:4px 0}
+button.nguy{border:1px solid var(--do);background:var(--do);color:#fff;padding:7px 16px;font-weight:600}
+button:disabled{opacity:.55;cursor:default}
+.da-khoa{background:#37474f;color:#fff;font-weight:700;padding:10px 18px;font-size:17px}
+td.o-du{background:var(--xanh2)} td.o-dang{background:var(--vang2)} td.o-chua{background:var(--do2);color:var(--do)}
+span.ma{font:700 13px Consolas,monospace}
 </style>
 </head>
 <body>
@@ -63,6 +70,13 @@ a.o-dem{color:inherit;text-decoration:none}
     <button class="chinh" id="ca-mo">Mở ca mới</button><button id="ca-sua">Sửa đề ca đang mở</button><button id="ca-dong">Đóng ca đang mở</button>
     <span id="ca-kq" class="canh"></span></div></section>
 <div id="trang"></div>
+<section id="ket-thuc" hidden><h2>Kết thúc buổi thi</h2>
+  <p class="ghi-chu">Hết giờ: bấm <b>Kiểm bài</b> để xem từng thí sinh đã nộp đủ các phần chưa. Đủ rồi thì bấm <b>Khóa đợt</b>: thí sinh không vào,
+    không làm tiếp, không nộp lại được nữa; bài đã nộp vẫn giữ trên mạng. Chỉ thầy Long mở khóa hay xóa bài trên mạng được.</p>
+  <div class="nap-hang"><button class="chinh" id="kt-kiem" type="button">Kiểm bài</button>
+    <label><input type="checkbox" id="kt-thieu"> Chỉ hiện người chưa đủ bài</label>
+    <button class="nguy" id="kt-khoa" type="button">Khóa đợt</button><span id="kt-tt" class="ghi-chu"></span></div>
+  <div id="kt-ds"></div></section>
 <details id="nap-ds" hidden><summary>Danh sách thi: <span id="ds-tom-tat"></span></summary>
   <p class="ghi-chu">Thi nhóm mới: tải file mẫu, điền danh sách, chọn tệp ở đây, xem lại rồi bấm Áp dụng. Nhận tệp .xlsx hoặc .csv có cột Họ và tên, MSSV, Đợt.
     Áp dụng xong, máy thí sinh tự dùng danh sách mới; danh sách cũ được sao lưu trong Giam_thi_MAT.</p>
@@ -90,7 +104,7 @@ async function goi(duong, du) {
 }
 function dangNhap(loi = '') {
   clearTimeout(hen);
-  $('#nap-ds').hidden = true; $('#ca-thi').hidden = true;
+  $('#nap-ds').hidden = true; $('#ket-thuc').hidden = true; $('#ca-thi').hidden = true;
   $('#trang').innerHTML = `<div class="dang-nhap"><h2>Bảng giám thị</h2>
     <label>Mã giám thị<input type="password" id="ma" autocomplete="off"></label><p class="loi">${loi}</p>
     <button class="chinh" id="vao">Vào</button></div>`;
@@ -121,7 +135,7 @@ function ve(x) {
     }).join('')}</div>`;
   };
   const xemChua = khoi(chua, 'Chưa vào thi');
-  $('#trang').innerHTML = `<header>
+  $('#trang').innerHTML = `${x.khoa_luc ? `<div class="da-khoa">ĐỢT ĐÃ KHÓA lúc ${thoat(x.khoa_luc)}: thí sinh không vào, không làm tiếp, không nộp được nữa. Bài đã nộp vẫn lưu trên mạng; chỉ thầy Long mở khóa hay xóa được.</div>` : ''}<header>
       <h1>Bảng giám thị ${x.chay_thu ? '<span class="thu">CHẠY THỬ</span>' : ''}</h1>
       <div class="ghi-chu">${thoat(x.dot.bo_mon)}${x.dot.ten_dot ? ' · ' + thoat(x.dot.ten_dot) : ''}${x.dot.ngay_thi ? ' · ' + thoat(x.dot.ngay_thi) : ''} · ${x.ds_de.length} đề
         ${TREN_MANG ? (x.seb_che_do ? ' · SEB: ' + (x.seb_che_do === 'bat_buoc' ? 'bắt buộc' : 'chỉ báo') : '') : '· <a href="/chuan-bi" target="_blank">Trang chuẩn bị trước thi</a>'}</div>
@@ -135,6 +149,7 @@ function ve(x) {
         <span class="o-dem" style="${canh ? 'color:var(--do)' : ''}">Cảnh báo <b>${canh}</b></span>
         <a class="o-dem" href="#chua">Chưa vào <b>${chua.length}</b></a>
         <span class="o-dem">Thí sinh <b>${new Set(hang.map(h => h.mssv)).size}</b></span>
+        ${TREN_MANG ? '<a class="o-dem" href="#ket-thuc" style="border-color:var(--nhan);color:var(--nhan)"><b>Kết thúc buổi thi: kiểm bài, khóa đợt ↓</b></a>' : ''}
       </div>
       <div>Đợt: <select id="dot"><option value="">tất cả</option>${x.ds.dot.map(([d]) => `<option value="${d}">Đợt ${d}</option>`).join('')}</select></div>
       <label><input type="checkbox" id="tu-b" ${x.tu_dong_B ? 'checked' : ''}> Tự mở Phần B khi thí sinh nộp A</label>
@@ -158,6 +173,8 @@ function ve(x) {
     <p class="ghi-chu">Tin cuối: lần gần nhất máy thí sinh gửi bài về (10 giây một lần). Quá 30 giây là mất kết nối:
       bài vẫn tự lưu trên máy thí sinh và sẽ gửi khi nối lại. ${TREN_MANG ? 'Bài nộp lưu trên máy chủ thi; sau buổi thi thầy kéo về laptop.' : 'Bài nộp lưu trong thư mục Bai_lam của laptop này.'}</p></main>`;
   $('#nap-ds').hidden = TREN_MANG;  // trên mạng: nạp danh sách ở trang chuẩn bị trên laptop rồi Đưa lên mạng
+  $('#ket-thuc').hidden = !TREN_MANG;  // laptop + router: chưa có (16/12)
+  $('#kt-khoa').disabled = !!x.khoa_luc; $('#kt-khoa').textContent = x.khoa_luc ? 'Đã khóa lúc ' + x.khoa_luc : 'Khóa đợt';
   const dm = $('#doi-ma-phong');
   if (dm) dm.onclick = async () => {
     if (!confirm('Đổi mã phòng? Thí sinh đã vào vẫn làm tiếp; người vào mới phải gõ mã mới.')) return;
@@ -224,6 +241,55 @@ $('#ds-tep').onchange = async e => {
   let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
   tepDS = {ten: f.name, du_lieu: btoa(s)};
   guiDS(false);
+};
+// ---- Kết thúc buổi thi (bản trên mạng, 16/12): kiểm từng thí sinh đã nộp đủ các phần chưa, rồi khóa đợt ----
+const TEN_PHAN = {TN: 'Trắc nghiệm', 1: 'Tình huống 1', 2: 'Tình huống 2'};
+const GD_KT = {TN: 'đang làm trắc nghiệm', A: 'đang làm Phần A', cho_B: 'chờ mở Phần B', B: 'đang làm Phần B', da_nop: 'đang gửi bài'};
+let tongKet = null;
+const duBai = (x, h) => x.phan.every(p => h.phan[p] && h.phan[p].nop);
+async function kiemBai() {
+  $('#kt-tt').textContent = 'Đang tải…';
+  let x;
+  try { x = await goi('/api/tong_ket', {}); } catch (e) { $('#kt-tt').textContent = 'Mất kết nối máy chủ, bấm lại.'; return null; }
+  if (x.can_dang_nhap) { dangNhap(); return null; }
+  if (!x.ok) { $('#kt-tt').textContent = x.loi || 'Máy chủ báo lỗi, bấm lại.'; return null; }
+  tongKet = x; veTongKet(); return x;
+}
+function veTongKet() {
+  const x = tongKet;
+  if (!x) return;
+  const dang = h => x.phan.some(p => h.phan[p] && h.phan[p].dang);
+  const nDu = x.hang.filter(h => duBai(x, h)).length, chua = x.hang.filter(h => !duBai(x, h)), nDang = chua.filter(dang).length;
+  const o = (h, p) => {
+    const c = h.phan[p] || {};
+    if (c.nop) return `<td class="o-du">Đã nộp ${c.nop}${p !== 'TN' && c.de ? ' · đề ' + thoat(c.de) : ''}<br><span class="ma">${thoat(c.ma)}</span>${
+      c.so_lan > 1 ? ` <span class="canh">nộp ${c.so_lan} lần</span>` : ''}${c.toan_ven === false ? ' <span class="canh">MÃ KHÔNG KHỚP</span>' : ''}</td>`;
+    if (c.dang) return `<td class="o-dang">${GD_KT[c.dang] || thoat(c.dang)}${c.cach > 30 ? ` <span class="canh">(mất kết nối ${c.cach} giây)</span>` : ''}</td>`;
+    return '<td class="o-chua">chưa vào</td>';
+  };
+  $('#kt-tt').textContent = `Lúc ${x.gio}: đủ bài ${nDu}/${x.hang.length}` + (chua.length ? ` · chưa đủ ${chua.length} (đang làm ${nDang})` : ' · tất cả đã nộp đủ')
+    + (x.khoa_luc ? ` · đợt đã khóa lúc ${x.khoa_luc}` : '');
+  const ds = $('#kt-thieu').checked ? chua : x.hang;
+  $('#kt-ds').innerHTML = `<table><thead><tr><th>STT</th><th>Đợt</th><th>MSSV</th><th>Họ tên</th>${x.phan.map(p => `<th>${TEN_PHAN[p]}</th>`).join('')}<th>Đủ bài</th></tr></thead><tbody>
+    ${ds.map(h => `<tr><td class="so">${h.stt ?? ''}</td><td class="so">${h.dot ?? ''}</td><td>${thoat(h.mssv)}</td>
+      <td>${thoat(h.ho_ten)}${h.ngoai_ds ? ' <span class="canh">(ngoài danh sách)</span>' : ''}</td>${x.phan.map(p => o(h, p)).join('')}
+      <td class="so">${duBai(x, h) ? 'Đủ' : '<span class="canh">CHƯA</span>'}</td></tr>`).join('')
+      || `<tr><td colspan="${x.phan.length + 5}" class="ghi-chu">Không còn ai chưa đủ bài.</td></tr>`}</tbody></table>`;
+}
+$('#kt-kiem').onclick = kiemBai;
+$('#kt-thieu').onchange = veTongKet;
+$('#kt-khoa').onclick = async () => {
+  const x = await kiemBai();
+  if (!x) return;
+  if (x.khoa_luc) return alert('Đợt đã khóa lúc ' + x.khoa_luc + '.');
+  const chua = x.hang.filter(h => !duBai(x, h));
+  if (chua.length && !confirm(`Còn ${chua.length} thí sinh chưa nộp đủ bài (xem danh sách dưới nút).\nKhóa đợt thì các bạn này KHÔNG nộp được nữa.\n\nVẫn khóa?`)) return;
+  if (!confirm('KHÓA ĐỢT THI?\n\nThí sinh không vào, không làm tiếp, không nộp lại được nữa. Bài đã nộp vẫn giữ trên mạng.\nKhóa rồi chỉ thầy Long mở lại được.')) return;
+  let r;
+  try { r = await goi('/api/khoa_dot', {}); } catch (e) { return alert('Mất kết nối máy chủ, chưa khóa được. Bấm lại.'); }
+  if (r.can_dang_nhap) return dangNhap();
+  if (!r.ok) return alert(r.loi || 'Chưa khóa được, bấm lại.');
+  await kiemBai(); lamMoi();
 };
 lamMoi();
 </script>
