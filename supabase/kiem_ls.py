@@ -144,7 +144,7 @@ def main():
                 lot.append((b, dau))
     kiem('LK01 đọc thẳng 18 bảng ls (có, không Accept-Profile) đều bị từ chối', not lot, lot)
     cc = ['ls_cc_dua_len', 'ls_cc_nap_tn', 'ls_cc_keo_ve', 'ls_cc_xoa_dot', 'ls_cc_tinh_trang', 'ls_cc_dong_dot', 'ls_cc_kiem_may', 'ls_cc_mo_khoa',
-          'ls_kiem_xoa_het']
+          'ls_cc_tong_ket', 'ls_cc_khoa_dot', 'ls_kiem_xoa_het']
     lot = [h for h in cc if DA.rpc(h, {})[0] == 200]
     kiem('LK01 khóa công khai gọi ls_cc_*, ls_kiem_* bị từ chối', not lot, lot)
     ma, kq = DA.sql("""select coalesce(json_agg(p.proname order by p.proname), '[]') ten from pg_proc p join pg_namespace n on n.oid = p.pronamespace

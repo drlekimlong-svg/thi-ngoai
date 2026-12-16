@@ -359,17 +359,14 @@ end $$;
 
 -- ===== [16/12] Kiểm bài cuối buổi: mỗi thí sinh (danh sách + người ngoài danh sách đã vào) một dòng, mỗi phần một ô =====
 -- Ô phần: đã nộp {nop: giờ, de, ma, toan_ven, so_lan} | đang làm {dang: giai đoạn, cach: giây từ tin cuối} | chưa vào {}.
-create or replace function public.ls_gt_tong_ket(d jsonb) returns jsonb
-language plpgsql security definer set search_path = '' as $$
+-- Lõi dùng chung cho bảng giám thị (ls_gt_tong_ket, theo thẻ) và app điều hành của quản trị (ls_cc_tong_ket, khóa bí mật).
+create or replace function ls.tong_ket(md text) returns jsonb
+language plpgsql stable set search_path = '' as $$
 declare
-  md text := ls.dot_the(d);
   t ls.dot;
   ph text[];
   hang jsonb;
 begin
-  if md is null then
-    return ls.can_dn();
-  end if;
   select * into t from ls.dot where ma_dot = md;
   ph := case when t.doi_tuong = 'Y3' then array['TN', '1', '2'] else array['1', '2'] end;
   with ai as (
@@ -397,30 +394,49 @@ begin
     into hang from so;
   return jsonb_build_object('ok', true, 'doi_tuong', t.doi_tuong, 'phan', to_jsonb(ph), 'gio', ls.gio(),
     'khoa_luc', case when t.khoa_luc is not null then ls.gio(t.khoa_luc) end, 'hang', hang);
+end $$;
+
+create or replace function public.ls_gt_tong_ket(d jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  md text := ls.dot_the(d);
+begin
+  if md is null then
+    return ls.can_dn();
+  end if;
+  return ls.tong_ket(md);
 exception when others then
   return ls.loi_may_chu(md, 'ls_gt_tong_ket', sqlerrm);
 end $$;
 
 -- ===== [16/12] Khóa đợt (giám thị, sau khi kiểm đủ bài): đóng đợt và mọi ca, thí sinh không vào, lưu, nộp được nữa.
 -- Bài đã nộp giữ nguyên trên mạng; chỉ quản trị mở khóa (ls_cc_mo_khoa) hay xóa (ls_cc_xoa_dot). =====
-create or replace function public.ls_gt_khoa_dot(d jsonb) returns jsonb
-language plpgsql security definer set search_path = '' as $$
+-- Lõi khóa đợt (ai: ai khóa, ghi nhật ký); trả giờ khóa. Đã khóa thì giữ giờ cũ, không ghi lại.
+create or replace function ls.dat_khoa(md text, ai text) returns timestamptz
+language plpgsql set search_path = '' as $$
 declare
-  md text := ls.dot_the(d);
   v timestamptz;
   cu timestamptz;
 begin
-  if md is null then
-    return ls.can_dn();
-  end if;
   perform ls.khoa_dot(md);
   select khoa_luc into cu from ls.dot where ma_dot = md;
   update ls.dot set khoa_luc = coalesce(khoa_luc, now()), mo = false where ma_dot = md returning khoa_luc into v;
   update ls.ca set mo = false where ma_dot = md and mo;
   if cu is null then
-    perform ls.nk(md, 'KHÓA ĐỢT (giám thị, ' || ls.ip() || '): thí sinh không vào, không lưu, không nộp được nữa; bài đã nộp vẫn giữ trên mạng');
+    perform ls.nk(md, 'KHÓA ĐỢT (' || ai || '): thí sinh không vào, không lưu, không nộp được nữa; bài đã nộp vẫn giữ trên mạng');
   end if;
-  return jsonb_build_object('ok', true, 'khoa_luc', ls.gio(v));
+  return v;
+end $$;
+
+create or replace function public.ls_gt_khoa_dot(d jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  md text := ls.dot_the(d);
+begin
+  if md is null then
+    return ls.can_dn();
+  end if;
+  return jsonb_build_object('ok', true, 'khoa_luc', ls.gio(ls.dat_khoa(md, 'giám thị, ' || ls.ip())));
 exception when others then
   return ls.loi_may_chu(md, 'ls_gt_khoa_dot', sqlerrm);
 end $$;

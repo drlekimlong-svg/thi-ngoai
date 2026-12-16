@@ -353,10 +353,30 @@ begin
   return jsonb_build_object('ok', true, 'mo', not khac);
 end $$;
 
+-- [16/12] App điều hành thi trên máy quản trị (Ke_hoach_app_thi_chung\Quan_tri\dieu_hanh_thi.py): kiểm bài, khóa đợt bằng khóa bí mật.
+create or replace function public.ls_cc_tong_ket(d jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from ls.dot where ma_dot = d ->> 'ma_dot') then
+    return jsonb_build_object('ok', false, 'loi', 'Không có đợt này trên mạng.');
+  end if;
+  return ls.tong_ket(d ->> 'ma_dot');
+end $$;
+
+create or replace function public.ls_cc_khoa_dot(d jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from ls.dot where ma_dot = d ->> 'ma_dot') then
+    return jsonb_build_object('ok', false, 'loi', 'Không có đợt này trên mạng.');
+  end if;
+  return jsonb_build_object('ok', true, 'khoa_luc', ls.gio(ls.dat_khoa(d ->> 'ma_dot', 'quản trị')));
+end $$;
+
 revoke execute on all functions in schema ls from public, anon, authenticated;
 revoke execute on function public.ls_kt_ghi(jsonb), public.ls_cc_kiem_may(jsonb), public.ls_cc_dua_len(jsonb), public.ls_cc_nap_tn(jsonb),
   public.ls_cc_keo_ve(jsonb), public.ls_cc_xoa_dot(jsonb), public.ls_cc_tinh_trang(jsonb), public.ls_cc_dong_dot(jsonb),
-  public.ls_cc_mo_khoa(jsonb) from public, anon, authenticated;
+  public.ls_cc_mo_khoa(jsonb), public.ls_cc_tong_ket(jsonb), public.ls_cc_khoa_dot(jsonb) from public, anon, authenticated;
 grant execute on function public.ls_kt_ghi(jsonb) to anon, authenticated, service_role;
 grant execute on function public.ls_cc_kiem_may(jsonb), public.ls_cc_dua_len(jsonb), public.ls_cc_nap_tn(jsonb), public.ls_cc_keo_ve(jsonb),
-  public.ls_cc_xoa_dot(jsonb), public.ls_cc_tinh_trang(jsonb), public.ls_cc_dong_dot(jsonb), public.ls_cc_mo_khoa(jsonb) to service_role;
+  public.ls_cc_xoa_dot(jsonb), public.ls_cc_tinh_trang(jsonb), public.ls_cc_dong_dot(jsonb), public.ls_cc_mo_khoa(jsonb),
+  public.ls_cc_tong_ket(jsonb), public.ls_cc_khoa_dot(jsonb) to service_role;
