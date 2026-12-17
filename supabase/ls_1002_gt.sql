@@ -204,7 +204,10 @@ begin
                                        from (select dot_so, count(*) n from ls.thi_sinh where ma_dot = md and not ngoai_ds group by dot_so) q)),
     -- [Mới]
     'ma_phong', t.ma_phong, 'seb_che_do', coalesce(t.cau_hinh ->> 'seb', 'bao'),
-    'khoa_luc', case when t.khoa_luc is not null then ls.gio(t.khoa_luc) end);
+    'khoa_luc', case when t.khoa_luc is not null then ls.gio(t.khoa_luc) end,
+    -- [18/12] lần máy chủ chặn trình duyệt AI (mới nhất trước, tối đa 10)
+    'chan_ai', (select coalesce(jsonb_agg(jsonb_build_object('luc', ls.gio(n.luc), 'dong', n.dong) order by n.id desc), '[]')
+                  from (select id, luc, dong from ls.nhat_ky where ma_dot = md and dong like 'CHẶN TRÌNH DUYỆT AI%' order by id desc limit 10) n));
   if y3 then
     x := x || jsonb_build_object(
       'ca', (select coalesce(jsonb_agg(jsonb_build_object('so', c.so, 'de', jsonb_build_object('1', c.de1, '2', c.de2), 'mo', c.mo, 'luc', c.luc,

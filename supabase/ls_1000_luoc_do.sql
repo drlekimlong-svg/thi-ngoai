@@ -45,6 +45,48 @@ do $$ begin
   end if;
 end $$;
 
+-- [18/12] Dấu hiệu trình duyệt AI tự động (trợ lý AI làm bài thay; thi thử 16/12: 4 bạn Y6 dùng Google-Agent từ máy chủ Google):
+-- loai 'ua' = chuỗi con trong user agent, 'ip' = dải IP. Thêm dấu hiệu mới bằng INSERT, không cần sửa hàm (ls.la_ai).
+create table if not exists ls.chan_ai (
+  mau text primary key,
+  loai text not null check (loai in ('ua', 'ip')),
+  nguon text not null default '',
+  check (case when loai = 'ip' then mau::inet is not null else mau <> '' end)  -- dải sai khuôn bị từ chối ngay khi chèn, không làm hỏng ls.la_ai
+);
+insert into ls.chan_ai (mau, loai, nguon) values
+  ('Google-Agent', 'ua', 'user agent tác tử AI'),
+  ('ChatGPT-User', 'ua', 'user agent tác tử AI'),
+  ('OAI-SearchBot', 'ua', 'user agent tác tử AI'),
+  ('GPTBot', 'ua', 'user agent tác tử AI'),
+  ('Claude-User', 'ua', 'user agent tác tử AI'),
+  ('ClaudeBot', 'ua', 'user agent tác tử AI'),
+  ('Claude-SearchBot', 'ua', 'user agent tác tử AI'),
+  ('Perplexity-User', 'ua', 'user agent tác tử AI'),
+  ('PerplexityBot', 'ua', 'user agent tác tử AI'),
+  ('MistralAI-User', 'ua', 'user agent tác tử AI'),
+  ('Bytespider', 'ua', 'user agent tác tử AI'),
+  ('136.121.16.0/24', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('136.121.24.0/21', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('136.121.40.0/21', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('136.122.0.0/16', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('74.125.232.0/28', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('74.125.232.112/28', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('74.125.232.16/28', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('74.125.232.32/28', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('74.125.232.48/28', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('74.125.232.64/28', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('74.125.232.80/28', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('74.125.232.96/28', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('2001:4860:c::/124', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('2001:4860:c::10/124', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('2001:4860:c::20/124', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('2001:4860:c::30/124', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('2001:4860:c::40/124', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('2001:4860:c::50/124', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('2001:4860:c::60/124', 'ip', 'Google user-triggered-agents.json 16/12/2026'),
+  ('2001:4860:c::70/124', 'ip', 'Google user-triggered-agents.json 16/12/2026')
+on conflict (mau) do nothing;
+
 -- Dấu băm sha256 của mã quản trị (chỉ thầy Long giữ mã, tệp MẬT trên máy thầy): ls_cc_xoa_dot, ls_cc_mo_khoa đòi mã này. Đặt bằng tay.
 create table if not exists ls.quan_tri (
   id int primary key default 1 check (id = 1),
@@ -300,6 +342,49 @@ create or replace function ls.la_seb(ua_seb text) returns boolean
 language sql stable set search_path = '' as $$
   select (coalesce(ua_seb, '') <> '' and strpos(ls.ua(), ua_seb) > 0) or strpos(ls.ua(), 'ThiNgoaiSEB') > 0
 $$;
+
+-- [18/12] Trình duyệt AI tự động: lý do (null nếu không). Tác tử ký yêu cầu (đầu signature-agent, vd ChatGPT agent),
+-- user agent có chuỗi trong ls.chan_ai, hoặc IP trong dải của ls.chan_ai.
+create or replace function ls.la_ai() returns text
+language plpgsql stable set search_path = '' as $$
+declare
+  h jsonb := ls.dau();
+  u text := lower(coalesce(h ->> 'user-agent', ''));
+  i text := ls.ip();
+  r text;
+begin
+  if coalesce(h ->> 'signature-agent', '') <> '' then
+    return 'signature-agent ' || left(h ->> 'signature-agent', 60);
+  end if;
+  select 'user agent ' || c.mau into r from ls.chan_ai c where c.loai = 'ua' and strpos(u, lower(c.mau)) > 0 order by c.mau limit 1;
+  if r is null and i ~ '^[0-9a-fA-F:.]+$' then
+    begin
+      select 'IP ' || c.mau into r from ls.chan_ai c where c.loai = 'ip' and i::inet <<= c.mau::inet order by c.mau limit 1;
+    exception when others then
+      r := null;
+    end;
+  end if;
+  return r;
+end $$;
+
+-- Lỗi trả thí sinh khi là trình duyệt AI (null nếu không); ghi: ghi nhật ký đợt, mỗi dòng giống nhau tối đa một lần mỗi phút
+-- (màn chờ ca hỏi lại mỗi 3 giây, nộp thử lại mỗi 4 giây); không ghi ở ls_luu.
+create or replace function ls.loi_ai(p_ma_dot text, ghi boolean) returns jsonb
+language plpgsql set search_path = '' as $$
+declare
+  r text := ls.la_ai();
+  v_dong text := 'CHẶN TRÌNH DUYỆT AI (' || r || ', ' || ls.ip() || ')';
+begin
+  if r is null then
+    return null;
+  end if;
+  if ghi and exists (select 1 from ls.dot where ma_dot = p_ma_dot)
+     and not exists (select 1 from ls.nhat_ky n where n.ma_dot = p_ma_dot and n.dong = v_dong and n.luc > now() - interval '1 minute') then
+    perform ls.nk(p_ma_dot, v_dong);
+  end if;
+  return jsonb_build_object('ok', false, 'ai', true,
+    'loi', 'Máy chủ thi không nhận trình duyệt có trợ lý AI tự động. Mở bài thi bằng Safe Exam Browser hoặc Chrome thường; báo giám thị.');
+end $$;
 
 -- Thiết bị do cầu nối gửi (16 hex); sai dạng thì coi như không có.
 create or replace function ls.tb(d jsonb) returns text

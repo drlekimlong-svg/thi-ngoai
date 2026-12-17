@@ -22,13 +22,14 @@ DO = defaultdict(list)       # tên hàm → các lần đo (giây)
 TRA_TS = []                  # mọi trả lời của hàm thí sinh, cho LK03
 KQ = []
 UA_SEB = 'Mozilla/5.0 Chrome/131 ThiNgoaiSEB/1'
+UA_AI = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko; compatible; Google-Agent) Chrome/142.0 Safari/537.36'
 HAM_TS = {'ls_chao', 'ls_vao', 'ls_mo_de', 'ls_luu', 'ls_nop', 'ls_kiem_nop', 'ls_tiep_tuc', 'ls_khoi_phuc', 'ls_kiem_gt'}
 
 
-def goi(ten, d, khoa='cong_khai', ua=UA_SEB):
+def goi(ten, d, khoa='cong_khai', ua=UA_SEB, them=None):
     bd = time.time()
     # Supabase từ chối khóa bí mật khi user agent giống trình duyệt: công cụ giữ UA của DuAn
-    ma, _, kq = DA.rpc(ten, d, khoa=khoa, dau={'User-Agent': ua} if khoa == 'cong_khai' else None)
+    ma, _, kq = DA.rpc(ten, d, khoa=khoa, dau={'User-Agent': ua, **(them or {})} if khoa == 'cong_khai' else None)
     DO[ten].append(time.time() - bd)
     if ten in HAM_TS:
         TRA_TS.append((ten, json.dumps(kq, ensure_ascii=False)))
@@ -83,10 +84,11 @@ def ph():
 # ---------------- dữ liệu giả ----------------
 MUOI = secrets.token_hex(16)
 MA = {'gt': ma_moi(), 'TN': ma_moi(), '00': {'A': ma_moi(), 'B': ma_moi()}, '99': {'A': ma_moi(), 'B': ma_moi()}}
-TEN = {'99990001': 'Thí Sinh Một', '99990002': 'Thí Sinh Hai', '99990003': 'Thí Sinh Ba', '99990004': 'Thí Sinh Bốn'}
+TEN = {'99990001': 'Thí Sinh Một', '99990002': 'Thí Sinh Hai', '99990003': 'Thí Sinh Ba', '99990004': 'Thí Sinh Bốn', '99990005': 'Thí Sinh Năm'}
 DAP_AN_GIA = 'DAPAN_KHONG_DUOC_LO_9z7'   # không bao giờ đưa lên; LK03 kiểm không xuất hiện
 TIEN_TO = 'KIEM_L1_'
 DE_Y3 = TIEN_TO + 'Y3_' + secrets.token_hex(3)
+DE_Y3B = TIEN_TO + 'Y3B_' + secrets.token_hex(3)  # đợt Y3 thứ hai, cơ sở khác, thi song song
 DE_Y6 = TIEN_TO + 'Y6_' + secrets.token_hex(3)
 TEP_QUAN_TRI = Path(r'K:\THỰC TẬP LÂM SÀNG\claude_Y6\Ke_hoach_app_thi_chung\Quan_tri_MAT\ma_quan_tri_thu_MAT.txt')
 
@@ -96,7 +98,7 @@ def noi_dung(de, phan):
             'bo_mon': '%%BO_MON%%'}
 
 
-def goi_dua_len(md, dt, ds, de_bo, thay=False, them=None):
+def goi_dua_len(md, dt, ds, de_bo, thay=False, them=None, co_so='BVAB'):
     ma_de = [{'de': s, 'phan': p, 'ma_bam': bam(MUOI, MA[s][p])} for s in de_bo for p in 'AB']
     if dt == 'Y3':
         ma_de.append({'de': 'TN', 'phan': 'TN', 'ma_bam': bam(MUOI, MA['TN'])})
@@ -106,7 +108,7 @@ def goi_dua_len(md, dt, ds, de_bo, thay=False, them=None):
     th = {'1': de_bo, '2': de_bo, 'nhom': {s: 'Chạy thử' for s in de_bo}}
     tn_chon = [{'mssv': m, 'ids': [f't{i:02d}' for i in range(1, 11)]} for m in ds] + \
               [{'mssv': f'_du_phong_{k:02d}', 'ids': [f't{i:02d}' for i in range(k + 1, k + 11)]} for k in (1, 2)] if dt == 'Y3' else []
-    d = {'dot': {'ma_dot': md, 'doi_tuong': dt, 'ten_dot': 'Kiểm thử L1', 'co_so': 'BVAB', 'bo_mon': 'TỔ BỘ MÔN NGOẠI – THỬ', 'ngay_thi': '08/12/2026',
+    d = {'dot': {'ma_dot': md, 'doi_tuong': dt, 'ten_dot': 'Kiểm thử L1', 'co_so': co_so, 'bo_mon': 'TỔ BỘ MÔN NGOẠI – THỬ', 'ngay_thi': '08/12/2026',
                  'ma_ky_thi': 'KIEM', 'de_chon': de_bo, 'chay_thu': True, 'an': True},
          'tinh_huong': th, 'da_thi': ['99'], 'cau_hinh': {'seb': 'bao', 'ua_seb': 'ThiNgoaiSEB', 'so_may': 45},
          'ma_gt_bam': bam(MUOI, MA['gt']), 'muoi': MUOI,
@@ -190,10 +192,43 @@ def main():
     kiem('gt đăng nhập đúng (chuẩn hóa mã như Python)', kq.get('ok') and len(kq.get('the', '')) == 32, kq)
     THE = {**Y3, 'the': kq.get('the')}
     th3 = goi('ls_gt_tinh_hinh', THE)
-    khoa = {'ok', 'chay_thu', 'tu_dong_B', 'gio', 'dia_chi', 'hang', 'chua_vao', 'ds', 'ca', 'ds_de', 'da_thi', 'dot', 'ma_phong', 'seb_che_do', 'khoa_luc'}
+    khoa = {'ok', 'chay_thu', 'tu_dong_B', 'gio', 'dia_chi', 'hang', 'chua_vao', 'ds', 'ca', 'ds_de', 'da_thi', 'dot', 'ma_phong', 'seb_che_do', 'khoa_luc', 'chan_ai'}
     kiem('gt tinh_hinh Y3 đúng khuôn', set(th3) == khoa and th3['ds'] == {'tong': 3, 'dot': [[1, 3]]} and len(th3['chua_vao']) == 3
          and th3['chua_vao'][0] == {'mssv': '99990001', 'ho_ten': 'Thí Sinh Một', 'dot': 1, 'stt': 1} and th3['ds_de'] == ['00', '99'], th3)
     MP = th3['ma_phong']
+
+    # ===== [17/12] Hai đợt Y3 mở song song (An Bình, NDGĐ thi cùng giờ) =====
+    kq = goi_dua_len(DE_Y3B, 'Y3', ['99990001', '99990005'], ['00', '99'], them={'song_song': True}, co_so='BVNDGD')
+    kiem('song song: MSSV có ở cả hai danh sách → từ chối, nêu MSSV, không tạo đợt', kq.get('ok') is False and '99990001' in kq.get('loi', '')
+         and goi('ls_chao', {'doi_tuong': 'Y3', 'dot': DE_Y3B}).get('dot_thi') is None, kq)
+    kq = goi_dua_len(DE_Y3B, 'Y3', ['99990005'], ['00', '99'], them={'song_song': True}, co_so='BVNDGD')
+    kiem('song song: đưa đợt thứ hai ở cơ sở khác lên', kq.get('ok'), kq)
+    nham = {**Y3, 'mssv': '99990005', 'thiet_bi': tb()}
+    kq = goi('ls_vao', {**nham, 'ma_phong': MP})
+    kiem('song song: vào nhầm nhóm (mã phòng đúng) → không nhận, chỉ sang đợt đúng', kq.get('ok') is False and (kq.get('doi_dot') or {}).get('ma_dot') == DE_Y3B
+         and 'ma' not in kq, kq)
+    kq = goi('ls_vao', {**nham, 'ma_phong': 'ZZZZ'})
+    kiem('song song: mã phòng sai → không lộ MSSV thuộc đợt nào', kq.get('ok') is False and 'doi_dot' not in kq, kq)
+    the_b = goi('ls_gt_dang_nhap', {'doi_tuong': 'Y3', 'dot': DE_Y3B, 'ma': MA['gt'], 'thiet_bi': tb()}).get('the')
+    mp_b = goi('ls_gt_tinh_hinh', {'doi_tuong': 'Y3', 'dot': DE_Y3B, 'the': the_b}).get('ma_phong')
+    kq = goi('ls_vao', {**nham, 'dot': DE_Y3B, 'ma_phong': mp_b})
+    kiem('song song: vào đúng nhóm → nhận, chờ mở ca', kq.get('ok') and kq.get('ca') is None and 'doi_dot' not in kq, kq)
+    # đợt KHÔNG ẩn: thử trong một giao dịch rồi hoàn tác, không ai thấy
+    goi_sql = lambda md, cs, ss: "public.ls_cc_dua_len('" + json.dumps({  # noqa: E731
+        'dot': {'ma_dot': md, 'doi_tuong': 'Y3', 'co_so': cs, 'bo_mon': 'THỬ ' + cs}, 'tinh_huong': {'1': ['00'], '2': ['00']}, 'ma_gt_bam': '0' * 64, 'muoi': 'x',
+        'song_song': ss}, ensure_ascii=False) + "'::jsonb)"
+    ma, kq = DA.sql(f"""do $$ declare r1 jsonb; r2 jsonb; r3 jsonb; r4 jsonb; r5 jsonb; begin
+      r1 := {goi_sql(TIEN_TO + 'SS1', 'BVAB', True)}; r2 := {goi_sql(TIEN_TO + 'SS2', 'BVNDGD', True)};
+      r3 := public.ls_chao('{{"doi_tuong":"Y3"}}'); r4 := {goi_sql(TIEN_TO + 'SS3', 'BVNDGD', True)}; r5 := {goi_sql(TIEN_TO + 'SS4', 'BVNDGD', False)};
+      raise exception 'KQ:%', json_build_object('r1', r1, 'r2', r2, 'r3', r3, 'r4', r4, 'r5', r5);
+    end $$""")
+    t = kq.get('message', '') if isinstance(kq, dict) else str(kq)
+    x = json.loads(t[t.index('KQ:') + 3:].split('\n')[0]) if 'KQ:' in t else {}
+    hai = {TIEN_TO + 'SS1', TIEN_TO + 'SS2'}
+    kiem('song song: hai đợt thật cùng mở, trang chào trả danh sách để chọn nhóm', x and x['r1'].get('ok') and x['r2'].get('ok') and x['r3'].get('may_chu_thi')
+         and hai <= {o['ma_dot'] for o in x['r3'].get('nhieu_dot', [])}, x or t[:300])
+    kiem('song song: đợt thứ ba cùng cơ sở, hoặc không gửi song_song → vẫn đòi khóa đợt cũ', x and [o['ma_dot'] for o in x['r4'].get('dot_khac', [])] == [TIEN_TO + 'SS2']
+         and hai <= {o['ma_dot'] for o in x['r5'].get('dot_khac', [])}, x or t[:300])
     kiem('mã phòng 6 chữ số', isinstance(MP, str) and len(MP) == 6 and MP.isdigit())
 
     # ===== LK02 (phần 1): sai thứ tự trước khi có ca =====
@@ -405,6 +440,30 @@ def main():
          and th6['chua_vao'] == [{'mssv': m6, 'ho_ten': TEN[m6], 'dot': 1, 'stt': 1, 'thieu': ['2'], 'loai': 'cho_th2'}]
          and th6['dot']['so_de'] == 1, th6)
     THE6 = {**Y6, 'the': kq.get('the')}
+
+    # ===== [18/12] Chặn trình duyệt AI tự động =====
+    kq = goi('ls_chao', Y6, ua=UA_AI)
+    kiem('AI: chao với user agent Google-Agent → báo chặn, không trả đợt', kq.get('may_chu_thi') and kq.get('ai') and kq.get('dot_thi') is None, kq)
+    kq = goi('ls_mo_de', {**Y6, 'de': '00', 'phan': 'A', 'ma': MA['00']['A'], 'mssv': m6, 'th': '2', 'thiet_bi': A6}, ua=UA_AI)
+    kiem('AI: mở đề bằng Google-Agent (mã đúng) → chặn, không trả đề', kq.get('ai') and 'noi_dung' not in kq, kq)
+    kq = goi('ls_luu', {**Y6, 'phien': ph(), 'trang_thai': trang_thai(m6, '2', '00', 'A', may='05'), 'thiet_bi': A6}, them={'Signature-Agent': '"https://chatgpt.com"'})
+    kiem('AI: lưu bài từ tác tử ký yêu cầu (signature-agent) → chặn', kq.get('ai'), kq)
+    th6b = goi('ls_gt_tinh_hinh', THE6)
+    kiem('AI: bảng giám thị thấy lần chặn (chan_ai, có lý do, không MSSV; hai lần liền nhau chỉ ghi một dòng)', len(th6b.get('chan_ai', [])) == 1
+         and all('CHẶN TRÌNH DUYỆT AI' in c['dong'] and m6 not in c['dong'] for c in th6b['chan_ai']), th6b.get('chan_ai'))
+    ma, kq = DA.sql("""do $$ declare r1 text; r2 text; r3 text; r4 text; r5 text := 'nhận'; begin
+      begin insert into ls.chan_ai (mau, loai) values ('136.121.24.0-31', 'ip'); exception when others then r5 := 'từ chối'; end;
+      perform set_config('request.headers', '{"user-agent":"Mozilla/5.0 Chrome","cf-connecting-ip":"136.121.27.5"}', true); r1 := ls.la_ai();
+      perform set_config('request.headers', '{"user-agent":"Mozilla/5.0 Chrome","x-forwarded-for":"2001:4860:c::15, 1.1.1.1"}', true); r2 := ls.la_ai();
+      perform set_config('request.headers', '{"user-agent":"Mozilla/5.0 Chrome","cf-connecting-ip":"113.185.81.75"}', true); r3 := ls.la_ai();
+      perform set_config('request.headers', '{"user-agent":"Mozilla/5.0 Chrome","cf-connecting-ip":"khong-phai-ip"}', true); r4 := ls.la_ai();
+      raise exception 'KQ:%', json_build_object('r1', r1, 'r2', r2, 'r3', r3, 'r4', r4, 'r5', r5);
+    end $$""")
+    t = kq.get('message', '') if isinstance(kq, dict) else str(kq)
+    x = json.loads(t[t.index('KQ:') + 3:].split('\n')[0]) if 'KQ:' in t else {}
+    kiem('AI: dải địa chỉ sai khuôn bị từ chối khi chèn', x.get('r5') == 'từ chối', x or t[:300])
+    kiem('AI: IP trong dải Google (IPv4, IPv6) bị nhận; IP Việt Nam, IP hỏng thì không', x.get('r1') == 'IP 136.121.24.0/21'
+         and x.get('r2') == 'IP 2001:4860:c::10/124' and x.get('r3') is None and x.get('r4') is None, x or t[:300])
 
     # ===== [16/12] Y6 không mở lại tình huống đã nộp =====
     kq = goi('ls_mo_de', {**Y6, 'de': '00', 'phan': 'A', 'ma': MA['00']['A'], 'mssv': m6, 'th': '1', 'thiet_bi': A6})

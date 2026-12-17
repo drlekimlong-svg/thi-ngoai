@@ -32,7 +32,15 @@ declare
   x jsonb;
 begin
   if md is null or md = '!nhieu' then
-    return jsonb_build_object('may_chu_thi', true, 'chay_thu', false, 'mssv', null, 'dot_thi', null, 'dot_mo', false) || ls.loi_dot(md, false);
+    -- [17/12] nhieu_dot: hai đợt cùng khối thi song song (Y3 An Bình, Y3 NDGĐ), cầu nối hiện nút chọn nhóm rồi gửi dot=<mã đợt>
+    return jsonb_build_object('may_chu_thi', true, 'chay_thu', false, 'mssv', null, 'dot_thi', null, 'dot_mo', false) || ls.loi_dot(md, false)
+      || case when md = '!nhieu' then jsonb_build_object('nhieu_dot',
+           (select jsonb_agg(jsonb_build_object('ma_dot', o.ma_dot, 'bo_mon', o.bo_mon, 'ten_dot', o.ten_dot) order by o.bo_mon, o.tao_luc)
+              from ls.dot o where o.mo and not o.an and o.doi_tuong = coalesce(nullif(d ->> 'doi_tuong', ''), o.doi_tuong))) else '{}' end;
+  end if;
+  x := ls.loi_ai(md, true);
+  if x is not null then
+    return jsonb_build_object('may_chu_thi', true, 'chay_thu', false, 'mssv', null, 'dot_thi', null, 'dot_mo', false) || x;
   end if;
   select * into t from ls.dot where ma_dot = md;
   if t.khoa_luc is not null then
@@ -69,11 +77,12 @@ declare
   tiep text;
   v_de text;
   x jsonb;
+  k ls.dot;
 begin
   if m !~ '^\d{4,15}$' then
     return jsonb_build_object('ok', false, 'loi', 'MSSV không hợp lệ.');
   end if;
-  x := ls.loi_dot(md, true);
+  x := coalesce(ls.loi_ai(md, true), ls.loi_dot(md, true));
   if x is not null then
     return x;
   end if;
@@ -82,6 +91,16 @@ begin
     return jsonb_build_object('ok', false, 'loi', 'Đợt thi này không vào theo ca.');
   end if;
   select * into ts from ls.thi_sinh where ma_dot = md and mssv = m;
+  -- [17/12] Hai đợt thi song song: MSSV ngoài danh sách đợt này mà có trong danh sách đợt kia thì không nhận, chỉ sang đúng nhóm.
+  -- Chỉ trả lời khi mã phòng đúng của một trong hai đợt (không để người ngoài dò MSSV).
+  if ts.ca is null and coalesce(ts.ngoai_ds, true) then
+    select o.* into k from ls.thi_sinh s join ls.dot o on o.ma_dot = s.ma_dot
+     where s.mssv = m and not s.ngoai_ds and o.ma_dot <> md and o.doi_tuong = t.doi_tuong and o.mo and o.an = t.an limit 1;
+    if found and (ts.vao_tb = tb or ls.chuan(d ->> 'ma_phong') in (t.ma_phong, k.ma_phong)) then
+      return jsonb_build_object('ok', false, 'doi_dot', jsonb_build_object('ma_dot', k.ma_dot, 'bo_mon', k.bo_mon, 'ten_dot', k.ten_dot),
+        'loi', 'MSSV này thuộc danh sách của ' || k.bo_mon || '. Chuyển sang đúng nhóm rồi vào lại.');
+    end if;
+  end if;
   -- [Mới] mã phòng; cùng thiết bị đã qua mã phòng thì không hỏi lại (đổi mã chỉ chặn người vào mới)
   if tb is null or ts.vao_tb is distinct from tb then
     if ls.qua_sai(tb) then
@@ -165,7 +184,7 @@ declare
   v_de2 text;
   x jsonb;
 begin
-  x := ls.loi_dot(md, true);
+  x := coalesce(ls.loi_ai(md, true), ls.loi_dot(md, true));
   if x is not null then
     return x;
   end if;
@@ -286,6 +305,7 @@ begin
   else
     x := ls.loi_khoa(md);
   end if;
+  x := coalesce(ls.loi_ai(md, false), x);
   if x is not null then
     return x;
   end if;
@@ -397,6 +417,7 @@ begin
   else
     x := ls.loi_khoa(md);
   end if;
+  x := coalesce(ls.loi_ai(md, true), x);
   if x is not null then
     return x;
   end if;
@@ -537,6 +558,9 @@ begin
   if ls.loi_khoa(r.ma_dot) is not null then
     return ls.loi_khoa(r.ma_dot);
   end if;
+  if ls.loi_ai(r.ma_dot, false) is not null then
+    return ls.loi_ai(r.ma_dot, false);
+  end if;
   if r.thiet_bi is not null and r.thiet_bi is distinct from tb then  -- [Mới] chỉ đúng thiết bị của phiên
     return jsonb_build_object('ok', false, 'thiet_bi_khac', true);
   end if;
@@ -565,7 +589,7 @@ declare
   moi text := ls.hex(8);
   x jsonb;
 begin
-  x := ls.loi_dot(md, false);
+  x := coalesce(ls.loi_ai(md, true), ls.loi_dot(md, false));
   if x is not null then
     return x;
   end if;
@@ -611,7 +635,7 @@ declare
   dung boolean;
   x jsonb;
 begin
-  x := ls.loi_dot(md, false);
+  x := coalesce(ls.loi_ai(md, true), ls.loi_dot(md, false));
   if x is not null then
     return x;
   end if;

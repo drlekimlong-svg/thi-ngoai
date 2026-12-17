@@ -71,6 +71,7 @@ end $$;
 
 -- Đưa đợt lên (tạo, hoặc thay khi gửi thay = true). Đợt đã có phiên: chỉ đổi được danh sách, bộ đề (không bỏ đề đã dùng cho ca),
 -- tên, ngày, mã (băm lại); không đổi cơ sở. Đặt mo = true; đối tượng đã có đợt mở khác thì từ chối (kèm dot_khac), trừ khi gửi dong_dot_khac (khóa đợt đó).
+-- song_song (17/12): đợt đang mở ở cơ sở KHÁC được mở cùng lúc (Y3 An Bình và Y3 NDGĐ thi chung giờ), miễn không MSSV nào nằm ở cả hai danh sách.
 create or replace function public.ls_cc_dua_len(d jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -83,7 +84,7 @@ declare
   v_chon text[] := array(select jsonb_array_elements_text(coalesce(x -> 'de_chon', '[]')) order by 1);
   v_bo text[];
   mat text[];
-  khac text;
+  khac text[];
   n_de int;
   ds jsonb := coalesce(d -> 'thi_sinh', '[]');
 begin
@@ -126,20 +127,27 @@ begin
       co_dot := false;
     end if;
   end if;
-  khac := (select string_agg(ma_dot, ', ') from ls.dot where doi_tuong = dt and mo and not an and ma_dot <> md and not ls.that(x -> 'an'));
-  if khac is not null then
+  mat := array(select distinct s.mssv from ls.thi_sinh s join ls.dot o on o.ma_dot = s.ma_dot
+                where ls.that(d -> 'song_song') and o.doi_tuong = dt and o.mo and o.an = ls.that(x -> 'an') and o.ma_dot <> md
+                  and o.co_so <> coalesce(x ->> 'co_so', '') and not s.ngoai_ds and s.mssv in (select e ->> 'mssv' from jsonb_array_elements(ds) e) order by 1);
+  if cardinality(mat) > 0 then
+    raise exception 'TRUNG_DS %', array_to_string(mat[1:5], ', ') || case when cardinality(mat) > 5 then '…' else '' end;  -- hoàn tác cả lệnh xóa đợt cũ ở trên
+  end if;
+  khac := array(select ma_dot from ls.dot where doi_tuong = dt and mo and not an and ma_dot <> md and not ls.that(x -> 'an')
+                 and not (ls.that(d -> 'song_song') and co_so <> coalesce(x ->> 'co_so', '')) order by 1);
+  if cardinality(khac) > 0 then
     if not ls.that(d -> 'dong_dot_khac') then
-      return jsonb_build_object('ok', false, 'loi', 'Đối tượng ' || dt || ' đang có đợt khác mở (' || khac || '). Khóa đợt đó trước, hoặc gửi dong_dot_khac.',
+      return jsonb_build_object('ok', false, 'loi', 'Đối tượng ' || dt || ' đang có đợt khác mở (' || array_to_string(khac, ', ') || '). Khóa đợt đó trước, hoặc gửi dong_dot_khac.',
         'dot_khac', (select jsonb_agg(jsonb_build_object('ma_dot', o.ma_dot, 'ten_dot', o.ten_dot,
                                                          'luc', to_char(o.tao_luc at time zone 'Asia/Ho_Chi_Minh', 'HH24:MI DD/MM'),
                                                          'so_bai', (select count(*) from ls.bai_nop b where b.ma_dot = o.ma_dot)) order by o.tao_luc)
-                       from ls.dot o where o.doi_tuong = dt and o.mo and not o.an and o.ma_dot <> md));
+                       from ls.dot o where o.ma_dot = any (khac)));
     end if;
     -- [16/12] đợt cũ còn mở thì KHÓA, không chỉ đóng (thi thử 16/12: 4 đợt Y6 nối nhau, đợt cũ chỉ đóng nên vẫn lưu, nộp được); bài giữ nguyên
     insert into ls.nhat_ky (ma_dot, dong)
     select ma_dot, 'KHÓA ĐỢT: đưa đợt mới ' || md || ' lên thay; thí sinh đợt này không làm tiếp, không nộp được nữa'
-      from ls.dot where doi_tuong = dt and mo and not an and ma_dot <> md;
-    update ls.dot set mo = false, khoa_luc = coalesce(khoa_luc, now()) where doi_tuong = dt and mo and not an and ma_dot <> md;
+      from ls.dot where ma_dot = any (khac);
+    update ls.dot set mo = false, khoa_luc = coalesce(khoa_luc, now()) where ma_dot = any (khac);
   end if;
 
   insert into ls.dot as q (ma_dot, doi_tuong, ten_dot, co_so, bo_mon, ngay_thi, ma_ky_thi, de_chon, tinh_huong, da_thi, cau_hinh, ma_gt_bam, muoi,
@@ -185,6 +193,9 @@ begin
     'so_de', (select count(*) from ls.de where ma_dot = md), 'so_ma_de', (select count(*) from ls.ma_de where ma_dot = md),
     'so_tn_chon', (select count(*) from ls.tn_chon where ma_dot = md));
 exception when others then
+  if sqlerrm like 'TRUNG_DS %' then
+    return jsonb_build_object('ok', false, 'loi', 'MSSV có trong cả danh sách này và đợt khác đang mở: ' || substr(sqlerrm, 10) || '. Sửa danh sách rồi đưa lên lại.');
+  end if;
   return jsonb_build_object('ok', false, 'loi', 'Lỗi máy chủ: ' || sqlerrm);
 end $$;
 
@@ -347,9 +358,9 @@ begin
     return jsonb_build_object('ok', false, 'loi', 'Không có đợt này trên mạng.');
   end if;
   perform ls.khoa_dot(md);
-  khac := exists (select 1 from ls.dot where doi_tuong = t.doi_tuong and mo and not an and ma_dot <> md);
+  khac := exists (select 1 from ls.dot where doi_tuong = t.doi_tuong and co_so = t.co_so and mo and not an and ma_dot <> md);  -- cơ sở khác: được mở song song (17/12)
   update ls.dot set khoa_luc = null, mo = case when an then mo else not khac end where ma_dot = md;
-  perform ls.nk(md, 'MỞ KHÓA ĐỢT (quản trị)' || case when khac then ': đợt khác cùng khối đang mở nên chưa nhận vào mới' else '' end);
+  perform ls.nk(md, 'MỞ KHÓA ĐỢT (quản trị)' || case when khac then ': đợt khác cùng khối, cùng cơ sở đang mở nên chưa nhận vào mới' else '' end);
   return jsonb_build_object('ok', true, 'mo', not khac);
 end $$;
 

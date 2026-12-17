@@ -58,6 +58,7 @@ a.o-dem{color:inherit;text-decoration:none}
 #ket-thuc h2{font-size:17px;margin:4px 0}
 button.nguy{border:1px solid var(--do);background:var(--do);color:#fff;padding:7px 16px;font-weight:600}
 button:disabled{opacity:.55;cursor:default}
+.chan-ai{background:var(--do);color:#fff;font-weight:700;padding:10px 18px;font-size:16px}
 .da-khoa{background:#37474f;color:#fff;font-weight:700;padding:10px 18px;font-size:17px}
 td.o-du{background:var(--xanh2)} td.o-dang{background:var(--vang2)} td.o-chua{background:var(--do2);color:var(--do)}
 span.ma{font:700 13px Consolas,monospace}
@@ -135,7 +136,7 @@ function ve(x) {
     }).join('')}</div>`;
   };
   const xemChua = khoi(chua, 'Chưa vào thi');
-  $('#trang').innerHTML = `${x.khoa_luc ? `<div class="da-khoa">ĐỢT ĐÃ KHÓA lúc ${thoat(x.khoa_luc)}: thí sinh không vào, không làm tiếp, không nộp được nữa. Bài đã nộp vẫn lưu trên mạng; chỉ thầy Long mở khóa hay xóa được.</div>` : ''}<header>
+  $('#trang').innerHTML = `${x.khoa_luc ? `<div class="da-khoa">ĐỢT ĐÃ KHÓA lúc ${thoat(x.khoa_luc)}: thí sinh không vào, không làm tiếp, không nộp được nữa. Bài đã nộp vẫn lưu trên mạng; chỉ thầy Long mở khóa hay xóa được.</div>` : ''}${(x.chan_ai || []).length ? `<div class="chan-ai">Máy chủ đã chặn ${x.chan_ai.length}${x.chan_ai.length >= 10 ? '+' : ''} lần mở bài bằng trình duyệt có trợ lý AI (lần cuối ${thoat(x.chan_ai[0].luc)}). Đi kiểm tra các máy trong phòng.</div>` : ''}<header>
       <h1>Bảng giám thị ${x.chay_thu ? '<span class="thu">CHẠY THỬ</span>' : ''}</h1>
       <div class="ghi-chu">${thoat(x.dot.bo_mon)}${x.dot.ten_dot ? ' · ' + thoat(x.dot.ten_dot) : ''}${x.dot.ngay_thi ? ' · ' + thoat(x.dot.ngay_thi) : ''} · ${x.ds_de.length} đề
         ${TREN_MANG ? (x.seb_che_do ? ' · SEB: ' + (x.seb_che_do === 'bat_buoc' ? 'bắt buộc' : 'chỉ báo') : '') : '· <a href="/chuan-bi" target="_blank">Trang chuẩn bị trước thi</a>'}</div>
