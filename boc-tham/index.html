@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Bốc thăm khoa thi bệnh án – Y3 An Bình</title>
+<style>
+:root{--chu:#1b2733;--mo:#566472;--nen:#eef2f4;--vien:#d3dbe1;--nieu:#0b5a8f;--nieu2:#e3f0f8;--th:#7a4a00;--th2:#fdf1dc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--nen);color:var(--chu);font:17px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:23px;line-height:1.25;margin:0 0 4px}h2{font-size:18px;margin:0 0 8px}
+p{margin:0 0 10px}.mo{color:var(--mo);font-size:15px}
+section{background:#fff;border:1px solid var(--vien);border-radius:10px;padding:16px;margin-top:14px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input{font:inherit;font-size:22px;width:190px;padding:8px 12px;border:1.5px solid var(--mo);border-radius:8px}
+#rieng b{display:block;font-size:21px}
+#rieng.nieu{background:var(--nieu2);color:var(--nieu)}#rieng.th{background:var(--th2);color:var(--th)}
+#luoi{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:10px 0}
+#luoi button{font:inherit;font-variant-numeric:tabular-nums;min-height:42px;padding:0;border:1px solid var(--mo);border-radius:6px;background:#fff;color:var(--chu);cursor:pointer}
+#luoi button:disabled{cursor:default;border-color:var(--vien)}
+#luoi button.mat{background:#dfe5e9;color:#6b7884;text-decoration:line-through}
+#luoi button.dang{background:var(--nieu2);border:2px solid var(--nieu);font-weight:700}
+#luoi button.toi{outline:3px solid #d98200;outline-offset:1px;text-decoration:none;font-weight:700;color:var(--chu)}
+#luoi button.nieu{background:var(--nieu);border-color:var(--nieu);color:#fff;font-weight:700;text-decoration:none}
+#luoi button.th{background:#fff;color:var(--chu);text-decoration:none}
+.chinh{font:inherit;font-weight:700;padding:10px 18px;border:0;border-radius:8px;background:var(--nieu);color:#fff;cursor:pointer}
+.chinh:disabled{opacity:.6}.loi{color:#b3261e;font-weight:600;margin:8px 0 0}.loi:empty{display:none}
+#thu{background:#b3261e;color:#fff;font-weight:700;padding:10px 14px;border-radius:8px;margin-bottom:14px}
+code{font-size:13px;word-break:break-all}[hidden]{display:none!important}
+summary{font-weight:600;cursor:pointer}details p{margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<div id="thu" hidden>CHẠY THỬ. Kết quả dưới đây không có giá trị.</div>
+<h1>Bốc thăm khoa thi bệnh án</h1>
+<p class="mo">Y3 Ngoại khoa, BV. An Bình. 48 bạn, mỗi bạn chọn một số. Đủ 48 bạn, máy bốc 15 số thi Ngoại niệu.</p>
+
+<section id="o-vao">
+  <form id="vao"><label for="mssv">Mã số sinh viên của em</label>
+  <input id="mssv" inputmode="numeric" autocomplete="off" maxlength="10" required> <button class="chinh">Vào chọn số</button></form>
+  <p id="loi-vao" class="loi" role="alert"></p>
+</section>
+
+<section id="rieng" role="status" hidden></section>
+
+<section>
+  <h2 id="dau">Đang tải…</h2><p class="mo" id="tin"></p>
+  <div id="luoi" role="group" aria-label="Các số từ 1 đến 48"></div>
+  <button id="chot" class="chinh" hidden></button><p id="loi-chon" class="loi" role="alert"></p>
+  <p id="dubi" class="mo"></p>
+</section>
+
+<section>
+  <details><summary>Vì sao kết quả này công bằng?</summary>
+  <p>Chọn số nào cũng có cơ hội như nhau, vì lúc em chọn chưa ai biết 15 số trúng.</p>
+  <p>Khi đủ 48 bạn, trang chờ khoảng 20 giây rồi lấy một số ngẫu nhiên do hệ thống công cộng quốc tế drand phát ra. Trước lúc đó không ai biết số này, kể cả giảng viên. Sau đó không ai sửa được.</p>
+  <p>Máy của em ghép số ngẫu nhiên với từng số từ 1 đến 48, tính mã SHA-256 rồi xếp từ nhỏ đến lớn. 15 số đứng đầu thi Ngoại niệu. Mọi máy đều tính ra cùng một kết quả.</p>
+  <p class="mo">Lượt số ngẫu nhiên: <a id="vong" target="_blank" rel="noopener">chưa có</a><br><code id="ngau"></code></p>
+  </details>
+</section>
+</main>
+<script src="../chung/cau_hinh.js"></script>
+<script>
+const CHUOI = '52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971'; // drand quicknet, mỗi 3 giây một số
+const MAY = ['api.drand.sh', 'drand.cloudflare.com', 'api2.drand.sh', 'api3.drand.sh'];
+
+/*TINH*/
+async function chon(ngau, tong, nieu, duBi) {
+  const ds = [];
+  for (let i = 1; i <= tong; i++) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ngau + '|' + i));
+    ds.push([[...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''), i]);
+  }
+  const thu = ds.sort((a, b) => a[0] < b[0] ? -1 : 1).map(x => x[1]);
+  return {nieu: thu.slice(0, nieu).sort((a, b) => a - b), duBi: thu.slice(nieu, nieu + duBi)};
+}
+/*HET*/
+
+const $ = id => document.getElementById(id), cho = ms => new Promise(r => setTimeout(r, ms));
+const thu = /[?&]thu\b/.test(location.search), DOT = thu ? 'thu' : 'y3ab-23-12';
+let tt = null, kq = null, dang = 0, mssv = '';
+try { mssv = localStorage.getItem('bt_mssv_' + DOT) || ''; } catch {}
+
+async function goi(ham, d) {
+  const r = await fetch(`${CAU_HINH.url}/rest/v1/rpc/${ham}`, {method: 'POST', cache: 'no-store',
+    headers: {apikey: CAU_HINH.khoa, 'content-type': 'application/json'}, body: JSON.stringify({d: {dot: DOT, ...d}})});
+  if (!r.ok) throw Error(r.status);
+  return r.json();
+}
+const lay = v => Promise.any(MAY.map(async m => {
+  const r = await fetch(`https://${m}/${CHUOI}/public/${v}`, {cache: 'no-store'});
+  if (!r.ok) throw r.status;
+  const d = await r.json();
+  if (!/^[0-9a-f]{64}$/.test(d.randomness) || d.round !== v) throw 'sai';
+  return d;
+}));
+
+function ve() {
+  const mat = new Set(tt.da_chon), du = tt.vong != null, con = tt.tong - mat.size, duoc = tt.co_ten && !tt.so && !du;
+  if (dang && (mat.has(dang) || !duoc)) {
+    if (duoc) $('loi-chon').textContent = `Số ${dang} vừa có bạn khác chọn. Em chọn số khác.`;
+    dang = 0;
+  }
+  if (!$('luoi').children.length) for (let i = 1; i <= tt.tong; i++) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = i;
+    b.onclick = () => { dang = i; $('loi-chon').textContent = ''; ve(); }; $('luoi').append(b);
+  }
+  [...$('luoi').children].forEach((b, k) => {
+    const i = k + 1, toi = tt.so === i, n = kq && kq.nieu.includes(i);
+    b.className = [kq ? (n ? 'nieu' : 'th') : mat.has(i) ? 'mat' : dang === i ? 'dang' : '', toi ? 'toi' : ''].join(' ').trim();
+    b.disabled = !duoc || mat.has(i);
+    b.setAttribute('aria-label', `Số ${i}${toi ? ', số của em' : ''}${kq ? (n ? ', thi Ngoại niệu' : ', thi Tiêu hóa, gan mật') : mat.has(i) ? ', đã có người chọn' : ''}`);
+  });
+  $('chot').hidden = !dang; $('chot').textContent = `Chốt số ${dang}`;
+  $('o-vao').hidden = tt.co_ten || !!kq && !mssv;
+  const h = new Date((tt.han + 7 * 3600) * 1000).toISOString();
+  $('dau').textContent = kq ? '15 số thi Ngoại niệu'.replace('15', tt.nieu) : du ? 'Đã đủ người, đang chờ số ngẫu nhiên…' : `Đã chọn ${mat.size}/${tt.tong}, còn chờ ${con} bạn`;
+  $('tin').textContent = kq ? 'Ô màu xanh: ' + kq.nieu.join(', ') + '.' : du ? 'Kết quả hiện sau khoảng 20 giây.'
+    : `Đủ ${tt.tong} bạn thì kết quả tự hiện. Đến ${h.slice(11, 13)} giờ ${h.slice(14, 16)} bạn nào chưa chọn thì máy tự gán số còn trống.`;
+  $('dubi').textContent = kq ? `Dự bị, chỉ thi Niệu khi có bạn vắng có lý do: số ${kq.duBi.join(', rồi số ')}.` : '';
+  const o = $('rieng'); o.hidden = !tt.so; o.className = '';
+  if (tt.so) {
+    const la = kq && kq.nieu.includes(tt.so), gan = tt.tu_gan ? ' (máy tự gán vì hết giờ chọn)' : '';
+    if (kq) o.className = la ? 'nieu' : 'th';
+    o.innerHTML = !kq ? `<b>Số của em: ${tt.so}</b>Số đã chốt${gan}. Cứ mở trang này để chờ kết quả.`
+      : la ? `<b>Số ${tt.so}: Ngoại niệu</b>Thi sáng mai, thứ Năm 24/12. Có mặt 07 giờ 00 để bốc giường bệnh.`
+      : `<b>Số ${tt.so}: Ngoại tiêu hóa, gan mật</b>Thi thứ Sáu 25/12. Có mặt 07 giờ 00 để bốc giường bệnh.`
+        + (kq.duBi.includes(tt.so) ? '<br>Em ở danh sách dự bị thi Niệu sáng mai.' : '');
+  }
+}
+async function nhan(d) {
+  if (d.loi === 'khong_co_dot') { $('dau').textContent = 'Chưa mở bốc thăm'; return; }
+  tt = d;
+  if (tt.vong != null && !kq) {
+    $('vong').textContent = 'số ' + tt.vong; $('vong').href = `https://${MAY[0]}/${CHUOI}/public/${tt.vong}`;
+    try { const x = await lay(tt.vong); kq = await chon(x.randomness, tt.tong, tt.nieu, tt.du_bi); $('ngau').textContent = x.randomness; }
+    catch { if (tt.gio > 1692803367 + tt.vong * 3 + 30) $('loi-chon').textContent = 'Mạng này không lấy được số ngẫu nhiên. Em đổi sang 4G rồi tải lại trang.'; }
+    if (kq) $('loi-chon').textContent = '';
+  }
+  ve();
+}
+$('vao').onsubmit = async e => {
+  e.preventDefault(); const m = $('mssv').value.trim(); $('loi-vao').textContent = '';
+  try {
+    const d = await goi('bt_trang_thai', {mssv: m});
+    if (d.co_ten) { mssv = m; try { localStorage.setItem('bt_mssv_' + DOT, m); } catch {} }
+    else $('loi-vao').textContent = 'Mã số này không có trong danh sách 48 bạn. Em kiểm tra lại.';
+    await nhan(d);
+  } catch { $('loi-vao').textContent = 'Chưa kết nối được. Em thử lại.'; }
+};
+$('chot').onclick = async () => {
+  const so = dang; $('chot').disabled = true; $('loi-chon').textContent = '';
+  try {
+    const d = await goi('bt_chon', {mssv, so}); dang = 0; await nhan(d);
+    if (d.loi === 'da_co_nguoi') $('loi-chon').textContent = `Số ${so} vừa có bạn khác chọn. Em chọn số khác.`;
+    if (d.loi === 'da_chon') $('loi-chon').textContent = `Em đã chốt số ${d.so} trước đó, không đổi được.`;
+  } catch { $('loi-chon').textContent = 'Chưa gửi được. Em bấm lại, không sợ bị chọn hai lần.'; }
+  $('chot').disabled = false;
+};
+$('thu').hidden = !thu;
+(async () => {
+  while (!kq) {
+    try { await nhan(await goi('bt_trang_thai', {mssv})); }
+    catch { if (!tt) $('dau').textContent = 'Chưa kết nối được máy chủ, đang thử lại…'; }
+    await cho(2500 + Math.random() * 1500);
+  }
+})();
+</script>
+</body>
+</html>
